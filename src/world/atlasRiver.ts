@@ -17,6 +17,25 @@ channel(24, [east,[408,-365],[455,-349],[474,-310],[460,-270],[480,-237],[496,-2
 channel(20, [east,[426,-336],[442,-309],[432,-280],[405,-285]]);
 channel(26, [crossroads,[168,-383],[210,-409],[248,-399],[287,-419],[307,-462],[319,-505]]);
 channel(23, [[319,-505],[343,-501],[358,-526],[337,-555],[317,-588],[274,-591],[240,-615],[255,-659]]);
+// Freight uses the outer estuary. The shallow-draft launches keep their village tributaries.
+export const cargoChannel: [number,number][] = [
+  [87,-121],[75,-168],[37,-200],[-40,-213],[-119,-216],[-184,-237],
+  [-230,-286],[-248,-360],[-249,-487],[-231,-578],[-188,-651],
+  [-121,-704],[-32,-731],[62,-728],[138,-694],[194,-644],[240,-615]
+];
+channel(68,cargoChannel);
+channel(41,[[87,-108],cargoChannel[0]]);
+export function cargoKilometresLeft(x:number,z:number){
+  let best=Infinity,remaining=0,tail=0;
+  for(let i=cargoChannel.length-1;i>0;i--){
+    const [a,b]=cargoChannel[i-1],[c,d]=cargoChannel[i], dx=c-a,dz=d-b,len=Math.hypot(dx,dz);
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(len*len)));
+    const gap=Math.hypot(x-a-t*dx,z-b-t*dz);
+    if(gap<best){best=gap;remaining=tail+(1-t)*len;}
+    tail+=len;
+  }
+  return remaining/1000;
+}
 const key = (p: Point) => p[0]+','+p[1];
 const graph = new Map<string,{p:Point; length:number}[]>();
 for(const r of reaches) for(const [from,to] of [[r.a,r.b],[r.b,r.a]]) {
@@ -87,7 +106,7 @@ export const terminals = {launch:[87,-108],family:[-153,-349],bridge:[319,-505],
 export function itinerary(id:number):Point[] {
   const t=terminals;
   const stops=([[],[t.launch,t.family,t.school],[t.launch,t.family,t.clinic,t.school],[t.launch,t.family,t.clinic],[t.launch,t.family,t.bridge,t.char,t.school],[t.launch,t.anchor,t.char,t.bridge,t.school],[t.launch,t.family,t.bridge,t.char,t.school]][id]??[]);
-  return stops.slice(1).flatMap((stop,i)=>riverRoute(stops[i], stop));
+  return stops.slice(1).flatMap((stop,i)=>id===5 && i===0 ? [t.launch,...cargoChannel] : riverRoute(stops[i], stop));
 }
 
 // Older checkpoints may sit on land after the lake has become a winding channel.
@@ -97,8 +116,3 @@ export function safeWaterPoint(x:number,z:number):Point {
   return nearest([x,z]).foot;
 }
 
-// The heavy vessel follows the navigable trunk before transferring to a shallow-draft boat.
-export const cargoChannel: [number,number][] = [
-  [87,-121],[87,-230],[150,-330],[168,-383],[210,-409],[248,-399],[287,-419],
-  [307,-462],[320,-492],[343,-501],[358,-526],[355,-549],[343,-566],[317,-588],[274,-591],[240,-615]
-];

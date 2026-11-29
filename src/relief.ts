@@ -35,7 +35,7 @@
  *   heliSim.ts (helicopter), trailerSim.ts (articulated trailer maths), roadSurface.ts (mud grip).
  * DEBUG: opening the page with ?debug exposes window.__flood (used by tests/*.py to jump between stages).
  */
-import { riverLand as bankHeight, riverRoute, cargoChannel, terminals, itinerary, safeWaterPoint, type Point } from './world/atlasRiver';
+import { riverLand as bankHeight, riverRoute, cargoKilometresLeft, cargoChannel, terminals, itinerary, safeWaterPoint, type Point } from './world/atlasRiver';
 import { chartPaper, inkRoute, bounds as atlasBounds, drawBriefing } from './graphics/atlasChart';
 import { addAtlasLandscape } from './graphics/atlasLandscape';
 import { buildShoals, type Shoal } from './graphics/shoals';
@@ -1571,7 +1571,7 @@ export function startRelief(host: HTMLElement) {
     z: -121,
     anchor: { x: terminals.anchor[0], z: terminals.anchor[1], r: 16 },
     channel: cargoChannel,
-    half: 15,
+    half: 39,
   };
   const shipRig = level.id === 5 ? createCargoShip() : undefined;
   let shipPhase = 0,
@@ -3162,7 +3162,7 @@ export function startRelief(host: HTMLElement) {
     }
     // A pre-v17 ship save on the retired eastern reach rejoins at the common junction.
     if(sv.stage===5 && ctl==='ship' && shipPhase===0 && channelDist(vehicle.position.x,vehicle.position.z)>SHIP.half)
-      vehicle.position.set(150,0,-330);
+      vehicle.position.set(SHIP.x,0,SHIP.z);
     if(sv.stage===5 && (ctl==='boat' || ctl==='ship')) {
       const [wx,wz]=safeWaterPoint(vehicle.position.x,vehicle.position.z);
       vehicle.position.x=wx; vehicle.position.z=wz;
@@ -4102,7 +4102,7 @@ export function startRelief(host: HTMLElement) {
       ferryMode = ctl === 'ferry' || ctl === 'ship',
       boatMode = ctl === 'boat';
     if(lastWaterControl!==ctl){lastWaterControl=ctl;throttleWater=hop=0;grounded=sliding=false;}
-    if(boatMode||ferryMode)throttleWater=T.MathUtils.damp(throttleWater,inp.throttle,boatMode?2.8:1.35,h);
+    if(boatMode||ferryMode)throttleWater=T.MathUtils.damp(throttleWater,inp.throttle,boatMode?2.8:ctl==='ship'?.48:.68,h);
     if(land && transfers.length){speed=lat=yawV=0;return;}
     if(land && immersion>0){
       immersion+=h;
@@ -4125,9 +4125,9 @@ export function startRelief(host: HTMLElement) {
         : land
           ? TS.max[fleetTruck] * (1 - Math.min(0.15, mass * 0.03))
           : ctl === 'ship'
-            ? 6.6
+            ? 12.5
             : ferryMode
-              ? 8.5
+              ? 10.8
               : BS.max[fleetBoat] * engineK,
       th = boatMode && sliding && sandHeight(vehicle.position.x,vehicle.position.z)>.05 ? 0 : (boatMode||ferryMode)?(Math.abs(throttleWater)<.025?0:throttleWater):inp.throttle,
       v0 = Math.abs(speed);
@@ -4159,8 +4159,8 @@ export function startRelief(host: HTMLElement) {
           ? TS.acc[fleetTruck] * accK * grip
           : ferryMode
             ? ctl === 'ship'
-              ? 1.1
-              : 2.8
+              ? .94
+              : 1.4
             : BS.acc[fleetBoat] * boatPlaning(v0 / Math.max(max, 1), th);
         speed = T.MathUtils.clamp(speed + th * a * h * ((boatMode||ferryMode)&&!opposing ? Math.max(.06,1-(v0/max)**2):1), -max * (land && trailerRig ? 0.22 : 0.36), max);
       }
@@ -4931,7 +4931,7 @@ export function startRelief(host: HTMLElement) {
           x: A.x,
           z: A.z,
           label: 'Anchorage',
-          task: 'Sail the ship along the marked deep channel (green and red buoys) to the anchorage ring, stop inside it and hold E to drop anchor.',
+          task: 'Follow the outer river buoys. Stop in the anchorage and hold E to anchor.',
         };
         const inside = d2(A.x, A.z) < A.r - 4 && Math.abs(speed) < 0.6;
         ready = inside;
@@ -5335,7 +5335,7 @@ export function startRelief(host: HTMLElement) {
         Math.min(
           100,
           (Math.abs(speed) /
-            (walk ? 4 : land ? TS.max[fleetTruck] : ctl === 'ferry' ? 8.5 : BS.max[fleetBoat])) *
+            (walk ? 4 : land ? TS.max[fleetTruck] : ctl === 'ferry' ? 10.8 : BS.max[fleetBoat])) *
             100,
         ),
       ),
@@ -5355,7 +5355,7 @@ export function startRelief(host: HTMLElement) {
               : 'RELIEF TRUCK'
             : ctl === 'ferry'
               ? 'SUPPLY FERRY'
-              : 'RESCUE BOAT') +
+              : ctl==='ship' ? 'CARGO SHIP' : ctl==='heli' ? 'HELICOPTER' : 'RESCUE BOAT') +
         ' · ' +
         nightLabel(),
     );
@@ -5536,7 +5536,9 @@ export function startRelief(host: HTMLElement) {
             .join(' · ')
         : t.label + ' · ' + Math.round(d2(t.x, t.z)) + ' m';
     map(x, z, t, clock);
-    if(stage===5 && (ctl==='boat' || ctl==='ship') && chartRoute.length){
+    if(stage===5 && ctl==='ship'){
+      txt('distance','Outer anchorage · '+cargoKilometresLeft(x,z).toFixed(2)+' km');
+    } else if(stage===5 && ctl==='boat' && chartRoute.length){
       const remaining=chartRoute.reduce((sum,p,i)=> i ? sum+Math.hypot(p[0]-chartRoute[i-1][0],p[1]-chartRoute[i-1][1]) : sum,0);
       txt('distance',t.label.split(' · ')[0]+' · '+Math.round(remaining)+' m');
     } else txt('distance', dd);
