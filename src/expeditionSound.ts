@@ -108,7 +108,7 @@ export function expeditionSound(volume = .75) {
   let nextNote = 0, melodyIndex = 0;
   const notes = [220,261.63,329.63,293.66,196,246.94,293.66,246.94];
   return {
-    update(stage: number, speed: number, throttle: number, market: number, pass: number, trafficSpeed: number, pan: number, wave: number) {
+    update(stage: number, speed: number, throttle: number, market: number, pass: number, trafficSpeed: number, pan: number, wave: number, exposure=1) {
       const t = ctx.currentTime, v = Math.abs(speed), waterborne = stage === 2 || stage === 4;
       motors(stage, speed, throttle, pass, trafficSpeed, pan);
       if (stage===3 && market>.55 && t>=nextNote) {
@@ -118,7 +118,7 @@ export function expeditionSound(volume = .75) {
       crowd.gain.setTargetAtTime(.58 * market, t, .4);
       // The water bed swells with the local wave phase, while slipstream rises with vessel speed.
       const wash = .5 + .5 * Math.sin(wave);
-      lap.gain.setTargetAtTime((waterborne ? .48 : .18 * market) * (.63 + .37 * wash), t, .25);
+      lap.gain.setTargetAtTime((waterborne ? .22+.26*exposure : .18 * market) * (.63 + .37 * wash), t, .25);
       air.frequency.setTargetAtTime(waterborne ? 650 + v * 34 : 470 + v * 17, t, .3);
       amb.gain.setTargetAtTime(.055 + (waterborne ? .17 : .035) * wash + Math.min(v,30) * .008, t, .2);
     },

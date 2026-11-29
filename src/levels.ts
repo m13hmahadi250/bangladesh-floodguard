@@ -57,8 +57,8 @@ export interface Level {
 export const LEVELS: Level[] = [
   {
     id: 1,
-    name: 'First Call at the Ghat',
-    bn: 'ঘাটের প্রথম ডাক',
+    name: 'Bhola Char · First Call',
+    bn: 'ভোলার চরের ডাক',
     subtitle: 'Light truck · easy road · learn every control',
     look: 'day',
     seconds: 1120,
@@ -72,10 +72,10 @@ export const LEVELS: Level[] = [
     boatScale: 1,
     briefing: {
       where:
-        'A family is stranded on a porch near Kadamtali ghat. The river has taken the village road; only the ferry and the crane ghat are left.',
+        'Two villagers are waiting at a bamboo landing on a fictional Bhola char. The river has taken the village road; only the ferry and the crane ghat are left.',
       why: 'A light truck is enough: it carries the rescue launch and one rope-and-stretcher kit.',
       vehicle: 'Light flatbed truck, rescue launch, ferry, gantry crane.',
-      win: 'Bring the family to Shapla school shelter. Wrong parking or a wrong crane move can simply be retried on the spot.',
+      win: 'Bring the family to the raised Shapla school shelter. A spare seat can carry an elder from Bridgehead. Wrong parking or a wrong crane move can simply be retried on the spot.',
       newSkill: 'Drive onto the ferry ramp, park on the stripes, start the ferry, work the crane.',
       harder: 'Nothing yet: this is the learning level.',
     },

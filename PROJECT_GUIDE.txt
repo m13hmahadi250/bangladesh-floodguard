@@ -1,3 +1,149 @@
+FLOODGUARD • v25 • Bhola Char / ভোলার চরের ডাক
+Computer Graphics Lab | Edition notes, source comparison and viva
+Baseline: published v24, bd4ebc0fa30bcf5b1541ebbfde056991ee593691. The detailed source index below compares against this snapshot.
+Play: node serve.mjs, open the address printed in the terminal. Select Mission 1. For source development use npm ci and npm run dev. Production: npm run build, publish dist.
+
+WHAT TO SHOW
+1 | CHANGED | Water zones and steering. ঘাটে ঢেউ কম। খাল থেকে খোলা নদীতে গেলে একই ঢেউ ধীরে বড় হয়। চার পাশে পানি মেপে নৌকার দোল বের হয়। যাত্রী উঠলে নৌকা একটু ডোবে, বাঁক নিতে বেশি সময় লাগে।
+Say: “The water shader and the boat use the same wave function. Four samples tilt the visual hull while navigation stays stable.”
+Show: open CG demo in the boating section; compare the family landing, bend and open river. The arrows show the surveyed current, not a predicted route.
+
+2 | CHANGED | Two approaches. উত্তরের প্রশস্ত পথে ভেলা ও পাশের স্রোত দেখতে পাবেন। দক্ষিণের সরু পথ ছোট, তাই বাঁকে বেশি খেয়াল লাগে।
+Say: “Channel width changes the cost of a turn. The raft and current give the wider route a different challenge.”
+Show: look at the two traces on the chart. Branch centreline distances are 431 m and 363 m. These are alternatives between the family landing and the crossroads, not whole-mission distances.
+
+3 | CHANGED | Rescue and safe delivery. ট্রাকে মাল আনুন, ফেরিতে পার হোন, ক্রেনে নৌকা ও মাল নামান। বাঁশের বারান্দার পরিবারকে তুললে পুরোনো ঘাট ডোবার খবর আসে। সাঁকোপাড়ার প্রবীণকে নিতে একটি আসন খালি লাগবে। স্কুলের উঁচু ঘাটে নামালে উদ্ধার সম্পন্ন হয়।
+Say: “Boarding and delivery are separate states. An occupied seat cannot be awarded twice.”
+Show: approach slowly, interact with the family, save and resume. Choose the elder or go directly to school. Watch passengers walk into shelter before viewing the result. The two-lift crane and physical handoff are inherited.
+
+4 | CHANGED | Place and atmosphere. নামফলক ও মানচিত্রে বাংলা নাম মিলিয়ে ঘাট চিনুন। পাড়ে গরু-ছাগল, পাশে হাঁস, আকাশে পাখি। ফেরার পথে আকাশের আলো বদলে স্কুলঘাট দেখা যায়।
+Say: “I animate a small set of original animals with periodic transforms and interpolate the daylight towards dusk.”
+Show: check the sign at the family landing, village activity and lit school. The scene is fictional. Source photos informed silhouettes and bank vegetation; no photo textures copied.
+Barishal reference: Mahishkatakhali River, Banaripara — https://commons.wikimedia.org/wiki/File:মহিষকাটা_খালি_নদী_02.JPG
+Bhola reference: Char Kukri Mukri, Bhola — https://commons.wikimedia.org/wiki/File:Beauty_of_Char_Kukri_Mukri,_Bhola.jpg
+
+5 | CHANGED | Demo and performance. CG demo চাপলে চারটি স্যাম্পল, স্রোতের তীর ও সংঘর্ষের আনুমানিক বৃত্ত দেখা যায়। মিটার প্রতি ফ্রেমের সময় দেখায়। Low-তে পিক্সেল কম আঁকা হয় এবং Low দিয়ে শুরু করলে wake pool ছোট হয়।
+Say: “Low quality reduces pixel cost. The overlay makes the motion measurable rather than relying on visual impressions.”
+Show: toggle the demo during boat travel. Collision ring describes the boat's obstacle contact, not every mesh.
+
+6 | UNCHANGED / REUSED | Keyboard, touch, gamepad mapping, saves, road handling, ferry speed and ramps, crane reach, passenger body proportions, original HUD and other mission definitions. নতুন মিশনের কাজও আগের interaction দিয়েই চলে। আলাদা save format লাগে না।
+Say: “The expedition uses the existing input and checkpoint systems.” Show: use the context prompt at the staging area or porch.
+PARTIAL / PLANNED: dedicated shoreline ripple emitter, new rain mix by zone, a separate animated volunteer supply handoff and recorded directional voice lines. Directional text, shelter arrival and existing atmosphere are available. Photo-level likeness, hardware vibration, physical keyboard/controller complete runs, subjective docking visibility and the 8–12 minute pacing target are UNVERIFIED.
+
+SOURCE CHANGE INDEX | final lines inclusive
+Use the listed section and its ‘show’ instructions above for each range. dist is regenerated from these sources; bundled line numbers are not source identifiers.
+
+CHANGED src/atlas.css | 5 • .viva-meter positions the optional measurement display.
+  123–123  .viva-meter{position:absolute;top:22%;left:8px;white-space:pre-line;background:#11382ee8;color:#fff3cd;padding:6px 9px;font:
+
+CHANGED src/expeditionSound.ts | 4 • expeditionSound.update mixes water wash by exposure.
+  111–111  update(stage: number, speed: number, throttle: number, market: number, pass: number, trafficSpeed: number, pan: number, wave
+  121–121  lap.gain.setTargetAtTime((waterborne ? .22+.26*exposure : .18 * market) * (.63 + .37 * wash), t, .25);
+
+CHANGED src/graphics/atmosphere.ts | 4 • Atmosphere.twilight blends lighting uniforms on return.
+  204–212  // Blend the sky and key light over the loaded return leg without traversing scene meshes.
+    L37: export const LOOKS: Record<LookName, Look> = {
+
+CHANGED src/graphics/charLife.ts | 4 / 2 • addCharLife builds and animates animals and a moving raft; landingSign draws original Bengali signage.
+  1–50  // Original low-poly wildlife. Ground animals sample the bank once; only heads and wings animate.
+    L4: export function addCharLife(scene:T.Scene){
+    L8: function part(parent:T.Object3D,color:number,x:number,y:number,z:number,w:number,h:number,d:numb
+    L41: export function landingSign(scene:T.Scene,x:number,z:number,label:string){
+
+CHANGED src/graphics/vivaOverlay.ts | 5 • vivaOverlay constructs measurement helpers on demand; returned callback samples the hull.
+  1–33  import * as T from 'three';
+    L5: export function vivaOverlay(scene:T.Scene,nav:HTMLElement){
+
+CHANGED src/graphics/waterAndEffects.ts | 1 • sampleWaterHeight / waveGLSL / FloodWaterSurface: match CPU buoyancy, reflection slopes and both shader tints.
+  5–5  import { exposure,zoneShader } from '../world/waterZones';
+  63–63  return y*exposure(x,z);
+  65–66  const waveGLSL = zoneShader+'float riverHeight(vec2 p,float t){return riverExposure(p)*(' + riverWaves.map(([a,kx,kz,w,phase
+  127–127  reflective.fragmentShader = zoneShader+'uniform float riverTime;\n' + reflective.fragmentShader.replace(
+  129–129  `vec2 slope=(${longSlope})*riverExposure(worldPosition.xz);
+  137–137  'vec3 outgoingLight = mix(waterColor * mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(worldPosition.xz)*.76) * (0.8
+  174–174  shader.fragmentShader = zoneShader +
+  210–210  diffuseColor.rgb = mix(baseCol, skyGlint, crestHighlight * 0.30)*mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(vWo
+
+CHANGED src/levels.ts | 3 • LEVELS[0] gives the briefing its location, family, destination and optional elder.
+  60–61  name: 'Bhola Char · First Call',
+  75–75  'Two villagers are waiting at a bamboo landing on a fictional Bhola char. The river has taken the village road; only the fer
+  78–78  win: 'Bring the family to the raised Shapla school shelter. A spare seat can carry an elder from Bridgehead. Wrong parking o
+
+CHANGED src/relief.ts | 1–5 • startRelief campaign integration.
+  1–3  import {vivaOverlay} from './graphics/vivaOverlay';
+  303–303  const wake = new WakeParticlePool(startLow?45:90);
+  1158–1159  surveyCurrent(x,z,out);
+  1278–1278  [37, -245],
+  1294–1294  life.update(clock);
+  2039–2039  if(S.aboard.includes(i)||S.sheltered.includes(i))return false;
+  2607–2615  // The old school landing sits under the flood line. The raised eastern jetty remains reachable.
+  2652–2652  if(level.id===1)put(3,PLACES.B.x,PLACES.B.z);
+  2687–2688  const arrivals=new Map<number,number>();
+  2737–2737  arrivals.set(i,clock);
+  2862–2869  default: {
+  2872–2872  const objDone = () => objs.every((o) => o.id === 'quay' || o.id==='famPriority' || o.done());
+  2879–2879  if(o.id==='famPriority' && score>60)continue;
+  3349–3349  (mission===1 ? ' · Priority pickup: '+(S.sheltered.includes(3)?'delivered':'not collected') : '') +
+  3521–3521  if(mission===1 && S.aboard.includes(0))setLook('dusk');
+  3552–3552  const updateDemo=vivaOverlay(scene,nav);
+  3811–3811  renderer.setPixelRatio(Math.min(devicePixelRatio, low ? .8 : 2));
+  3886–3889  if(stage===5 && ctl==='boat' && mission===1){
+  3898–3900  if(stage===5){chart.save();chart.font='bold 10px sans-serif';chart.fillStyle='#203f32';
+  4242–4242  const rate = ferryMode ? (ctl === 'ship' ? 0.42 : 0.79) : 1.45 * BS.turn[fleetBoat] * steeringGain(S.aboard.length),
+  4256–4258  if(boatMode && Math.abs(p.z-life.raft.position.z)<3.6 && Math.abs(p.x-life.raft.position.x)<2.3){
+  4413–4413  const draftNow = ctl === 'ship' ? 2.4 : BS.draft[fleetBoat] * level.boatScale + passengerDraft(S.aboard.length);
+  4750–4750  load = boatMode ? passengerDraft(S.aboard.length) + aboardCrates() * 0.02 : 0;
+  4773–4773  if(boatMode)updateDemo(vehicle,x,z,heading,clock,S.aboard.length,1.4*level.boatScale);
+  5114–5114  if(mission===1 && ho.id==='famA')duskStarted=clock;
+  5117–5117  if (objDone() && !arrivals.size) finishLevel();
+  5122–5122  else if(nearest && d2(nearest.x,nearest.z)<12 && !calm)block='Dock approach · reduce speed below 5 km/h and let sideways dri
+  5124–5124  if (!nearest && !done && !arrivals.size && objDone()) finishLevel();
+  5161–5167  if(mission===1 && boatMode){
+  5204–5213  for(const [i,start] of arrivals){
+  5385–5386  Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7),Math.hypot(x+153,z+349),Math.hypot(x-510,z+2
+  5646–5646  setLook((mission===1 && S.aboard.length>0) || mission === 6 || level.look === 'dusk' ? 'dusk' : 'day');
+
+CHANGED src/world/atlasRiver.ts | 2 • channel registration widens the north route to give a meaningful choice.
+  14–14  channel(34, [fork,[37,-245],[-8,-227],[-53,-237],[-74,-275],[-113,-293],[-149,-309],[-153,-349]]);
+    L21: export const cargoChannel: [number,number][] = [
+    L28: export function cargoKilometresLeft(x:number,z:number){
+    L60: export function riverLand(x:number,z:number) {
+    L85: export function riverRoute(from:Point,to:Point):Point[] {
+    L105: export const terminals = {launch:[87,-108],family:[-153,-349],bridge:[319,-505],clinic:[255,-659
+    L106: export function itinerary(id:number):Point[] {
+    L113: export function safeWaterPoint(x:number,z:number):Point {
+
+CHANGED src/world/waterZones.ts | 1 • exposure/zoneShader define shared cubic spatial weights; surveyCurrent adds bend drift; passengerDraft/steeringGain implement load response.
+  1–19  // Parameters for the expedition survey. Smooth cubic weights have zero slope at both ends.
+    L2: export const survey={riverStart:150,riverEnd:335,docks:[[87,-108],[-153,-349],[510,-210],[319,-5
+    L4: export function exposure(x:number,z:number){
+    L10: export const zoneShader=`float riverExposure(vec2 p){
+    L13: export function surveyCurrent(x:number,z:number,out:{x:number;z:number}){
+    L18: export const passengerDraft=(n:number)=>.035*Math.min(4,Math.max(0,n));
+    L19: export const steeringGain=(n:number)=>1/(1+passengerDraft(n)*1.65);
+
+CHANGED tests/char_profile.py | 3 / 5 • main and restore exercise the production build using browser debug actions; run CHROMIUM_PATH=/path/to/chromium python tests/char_profile.py.
+  1–38  import http.server,threading,functools,os
+    L6: async def main():
+
+CHANGED tests/zone_comparison.ts | 1 / 2 • numerical comparison and branch clearance loops; run with a TypeScript runner.
+  1–35  import assert from 'node:assert/strict';
+
+90-SECOND DEMONSTRATION (prepared checkpoints; full mission is longer)
+0–15 s: show Mission 1 briefing and point out why the truck and ferry are needed.
+15–30 s: resume at the staging area; identify the crane, boat and supply pallet.
+30–50 s: show the canal chart, drift arrow, raft and four wave probes. Compare the open river measurements below.
+50–70 s: show a loaded checkpoint, optional elder and closed dock message. Explain seat occupancy versus delivery.
+70–90 s: approach the raised jetty, unload, read the result and switch off the debug display.
+
+ACTUAL VALIDATION
+• TypeScript check and production Vite build passed. Automated survey cross-sections passed for six levels. Existing outer vessel passage check: 1257 m, estimated 101 s.
+• Repeatable 600-sample comparison at 60 Hz (RMS height / pitch / roll): dock 0.037 m / 0.25° / 0.34°; bend 0.068 m / 0.50° / 0.91°; river 0.267 m / 1.44° / 2.24°. Empty / two / four passengers: additional draft 0 / 0.07 / 0.14 m; steering multiplier 1 / 0.896 / 0.812. Geometry sampled along both branch centrelines and offsets ±1.4 m.
+• Headless Chromium + Playwright, same 640×360 fixed camera/boat path, 16 measured frames per setting, Linux AMD EPYC 7763, ANGLE SwiftShader software rendering. Low 1475.98 ms (0.68 FPS); High 1064.54 ms (0.94 FPS). Short noisy CPU-only samples do not establish GPU or phone performance. Previous runs varied markedly. No real-device FPS target verified.
+• Browser: restored post-ferry stage after reload, restored family [0,1], repeated pickup retained [0,1], optional elder and school action yielded sheltered [0,1,3]. The script uses debug navigation and direct actions. It does not verify physical input, an uninterrupted campaign playthrough, automatic checkpoint timing, or real travel duration. Skipping the elder was not independently playtested.
+
+HISTORICAL GUIDE FOLLOWS
+
 v21 · ভাইভা ও সোর্স ম্যাপ
 প্রশ্ন: ট্রাকের রাস্তা কীভাবে ছোট হলো? src/relief.ts-এর startZ থেকে পশ্চিম ঘাটের দিকে z কমে। src/levels.ts-এ গুদাম ও inspection stop-এর z নির্ধারিত। সময়ের হিসাব শুধু চালানোর জন্য; loading, parking ও ferry আলাদা।
 প্রশ্ন: চাকা রাস্তার ঢাল অনুসরণ করে কীভাবে? src/roadSurface.ts → roadRise(z, level) → relief.ts-এর ribbon, embank ও truckGroundY। একই উচ্চতা থেকে সড়কের mesh এবং ট্রাকের অবস্থান গণনা হয়। দুই পাশে height sample নিয়ে pitch নির্ধারণ করা হয়।

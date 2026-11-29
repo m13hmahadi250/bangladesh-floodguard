@@ -201,6 +201,15 @@ export class Atmosphere {
     });
   }
 
+  // Blend the sky and key light over the loaded return leg without traversing scene meshes.
+  twilight(t:number){
+    const a=LOOKS.day,b=LOOKS.dusk;
+    for(const [uniform,key] of [['uTop','skyTop'],['uMid','skyMid'],['uHorizon','skyHorizon']] as const)
+      this.mat.uniforms[uniform].value.setHex(a[key]).lerp(new THREE.Color(b[key]),t);
+    this.sun.color.setHex(a.sunColor).lerp(new THREE.Color(b.sunColor),t);
+    this.sun.intensity=THREE.MathUtils.lerp(a.sunIntensity,b.sunIntensity,t);
+    this.hemi.intensity=THREE.MathUtils.lerp(a.hemiIntensity,b.hemiIntensity,t);
+  }
   /** Direction (normalised) from the scene towards the sun, for lights that should follow it. */
   get sunDirection() {
     return new THREE.Vector3(...LOOKS[this.look].sunDir).normalize();

@@ -120,3 +120,4 @@ html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.men
 #op.touch-playing #storyRadio{pointer-events:auto;max-height:24dvh;overflow:auto;touch-action:pan-y}
 #op.touch-playing #storyRadio p{display:block;overflow:visible;line-height:1.35}
 #op:not(.touch-playing) #storyRadio p{line-height:1.48;text-wrap:pretty}
+.viva-meter{position:absolute;top:22%;left:8px;white-space:pre-line;background:#11382ee8;color:#fff3cd;padding:6px 9px;font:12px/1.4 monospace;pointer-events:none}

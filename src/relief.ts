@@ -1,3 +1,6 @@
+import {vivaOverlay} from './graphics/vivaOverlay';
+import {addCharLife,landingSign} from './graphics/charLife';
+import { exposure, surveyCurrent, passengerDraft, steeringGain } from './world/waterZones';
 /**
  * relief.ts — THE GAME (Bangladesh Flood Rescue Convoy, FLOODGUARD · বন্যার প্রহরী).
  *
@@ -297,7 +300,7 @@ export function startRelief(host: HTMLElement) {
   road.normalScale.setScalar(0.48);
   water.mesh.scale.set(4, 1, 4);
   water.reflection.scale.set(4, 4, 1);
-  const wake = new WakeParticlePool(90);
+  const wake = new WakeParticlePool(startLow?45:90);
   scene.add(wake.instancedMesh);
   new GLTFLoader().load('/assets/models/dock-lantern.glb', (asset) => {
     const bounds = new T.Box3().setFromObject(asset.scene),
@@ -1152,10 +1155,8 @@ export function startRelief(host: HTMLElement) {
   const inCurrent = (x: number, z: number) =>
     x > currentZone.x0 && x < currentZone.x1 && z > currentZone.z0 && z < currentZone.z1;
   const currentAt = (x: number, z: number, time: number, out: { x: number; z: number }) => {
-    const base = 0.2 + 0.07 * Math.sin(time * 0.7),
-      zone = inCurrent(x, z) ? 0.95 : 0;
-    out.x = base + zone;
-    out.z = zone * 0.16;
+    surveyCurrent(x,z,out);
+    out.x+=.04*Math.sin(time*.7);
     return out;
   };
   const chev = document.createElement('canvas');
@@ -1274,7 +1275,7 @@ export function startRelief(host: HTMLElement) {
     m.add(twig);
     const pos = [
       [10, -30],
-      [45, -110],
+      [37, -245],
       [-60, -190],
       [150, -380],
       [300, -560],
@@ -1290,6 +1291,7 @@ export function startRelief(host: HTMLElement) {
   }
   const fl = { x: 0, z: 0 };
   function updateRiver(dt: number, bx: number, bz: number) {
+    life.update(clock);
     let reedDirty = false;
     reedSpots.forEach((c, i) => {
       const dx = c.x - bx,
@@ -2034,6 +2036,7 @@ export function startRelief(host: HTMLElement) {
     return true;
   }
   function boardPerson(i: number, k?: number) {
+    if(S.aboard.includes(i)||S.sheltered.includes(i))return false;
     const seat = k ?? freeSeat();
     if (seat < 0) return false;
     S.seat[seat] = 'p' + i;
@@ -2601,6 +2604,15 @@ export function startRelief(host: HTMLElement) {
     SCHOOL: { x: 510, z: -210 },
     CHAR: { x: 405, z: -285 },
   };
+  // The old school landing sits under the flood line. The raised eastern jetty remains reachable.
+  if(mission===1){
+    for(let i=0;i<6;i++)box(scene,499+i*.46,-.19,-218, .42,.12,3.8,wood);
+    for(const x of [498.8,501.9]){box(scene,x,.25,-215.9,.18,1.3,.18,wood);box(scene,x,.54,-215.9,.2,.09,.2,cream);}
+    landingSign(scene,497,-219,'পুরোনো ঘাট বন্ধ');
+  }
+  const life=addCharLife(scene);
+  const areaLabels:[number,number,string][]=[[-153,-353,'ভোলার চর'],[87,-101,'বরিশালের নদীঘাট'],[510,-217,'শাপলা আশ্রয়ঘাট'],[319,-511,'সাঁকোপাড়া'],[255,-665,'বাজার চিকিৎসাকেন্দ্র'],[405,-293,'চরবাড়ি']];
+  for(const [x,z,label] of areaLabels)landingSign(scene,x,z,label);
   // ---- v13: chars (sandbars) beside the village houses and islands in the river — visual AND a navigation decision ------------------
   const shoalAvoid: { x: number; z: number; r: number }[] = [
     ...Object.values(PLACES).map((p) => ({ x: p.x, z: p.z, r: 34 })),
@@ -2637,6 +2649,7 @@ export function startRelief(host: HTMLElement) {
       waitingPlaces.set(i,p.position.clone());
       p.rotation.set(0, 0, 0);
     };
+    if(level.id===1)put(3,PLACES.B.x,PLACES.B.z);
     if (level.id === 6) {
       put(2, HP.roof.x + 1.5, HP.roof.z);
       passengers[2].position.y = HP.roof.top + 0.05;
@@ -2671,6 +2684,8 @@ export function startRelief(host: HTMLElement) {
     act: () => void;
     done: () => boolean;
   }
+  const arrivals=new Map<number,number>();
+  let duskStarted=-1;
   const sheltered = (ids: number[]) => ids.every((i) => S.sheltered.includes(i));
   const pickup = (
     id: string,
@@ -2719,6 +2734,7 @@ export function startRelief(host: HTMLElement) {
         const pp = passengers[i];
         scene.add(pp);
         pp.position.copy(schoolSlots[i]);
+        arrivals.set(i,clock);
         pp.rotation.set(0, 0, 0);
         setVillagerPostureAndVest(pp, false, false);
         S.aboard = S.aboard.filter((q) => q !== i);
@@ -2843,20 +2859,24 @@ export function startRelief(host: HTMLElement) {
           pickup('famChar', PLACES.CHAR, 'Char homestead · resident', [4]),
           shelter('school', PLACES.SCHOOL, 'School shelter', [0, 1, 3, 4]),
         ];
-      default:
-        return [
-          pickup('famA', PLACES.A, 'Kadamtali ghat · family', [0, 1]),
-          shelter('school', PLACES.SCHOOL, 'School shelter', [0, 1]),
-        ];
+      default: {
+        const priority=pickup('famPriority',PLACES.B,'সাঁকোপাড়া · optional elder',[3]);
+        const eligible=priority.avail;
+        priority.avail=()=>S.aboard.includes(0) && eligible() && slotsFree()>0;
+        const dock=shelter('school',PLACES.SCHOOL,'শাপলা আশ্রয়ঘাট · raised school jetty',[0,1,3]);
+        dock.done=()=>sheltered([0,1]) && !S.aboard.includes(3);
+        return [pickup('famA',PLACES.A,'ভোলার চর · stranded family',[0,1]),priority,dock];
+      }
     }
   })();
-  const objDone = () => objs.every((o) => o.id === 'quay' || o.done());
+  const objDone = () => objs.every((o) => o.id === 'quay' || o.id==='famPriority' || o.done());
   const activeObjs = () => objs.filter((o) => !o.done() && o.avail());
   function nearestObj(x: number, z: number): Obj | undefined {
     let b: Obj | undefined, best = Infinity;
     for(const o of activeObjs()) {
       // Prefer a stop where the player has the supplies and free seats to act.
       const score=Math.hypot(x-o.x,z-o.z)+(o.block()?10000:0);
+      if(o.id==='famPriority' && score>60)continue;
       if(score<best){best=score;b=o;}
     }
     return b;
@@ -3326,6 +3346,7 @@ export function startRelief(host: HTMLElement) {
       '</div><div style="text-align:left;font-size:13px;line-height:1.7"><div>People safe: <b>' +
       people +
       '</b>' +
+      (mission===1 ? ' · Priority pickup: '+(S.sheltered.includes(3)?'delivered':'not collected') : '') +
       (level.id === 3 ? ' · patient comfort <b>' + comfort + '%</b>' : '') +
       '</div>' +
       (level.id === 2 ? '<div>Crates delivered: <b>' + crates + ' / 4</b></div>' : '') +
@@ -3497,6 +3518,7 @@ export function startRelief(host: HTMLElement) {
     el('resume').onclick = () => {
       try {
         restoreFrom(sv);
+        if(mission===1 && S.aboard.includes(0))setLook('dusk');
       } catch (e) {
         console.error('checkpoint restore failed', e);
       }
@@ -3527,6 +3549,7 @@ export function startRelief(host: HTMLElement) {
   // Browser fullscreen needs a user gesture. Installed iPhone web apps already use the standalone viewport.
   const op = el('op');
   const nav = op.querySelector('nav')!;
+  const updateDemo=vivaOverlay(scene,nav);
   const toolsButton = document.createElement('button');
   toolsButton.id = 'mobileTools';
   toolsButton.textContent = '☰';
@@ -3785,7 +3808,7 @@ export function startRelief(host: HTMLElement) {
     if (!paused && !done) pause();
   };
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? .8 : 2));
     const {width,height}=op.getBoundingClientRect();
     renderer.setSize(width,height);
     camera.aspect = width / Math.max(1,height);
@@ -3860,6 +3883,10 @@ export function startRelief(host: HTMLElement) {
     chart.fillRect(0, 0, W, Hh);
     if(!driving){
       chart.drawImage(chartPaper(), X(atlasBounds.left), Y(atlasBounds.top), atlasBounds.width*k, atlasBounds.height*k);
+      if(stage===5 && ctl==='boat' && mission===1){
+        inkRoute(chart,[[150,-330],[87,-230],[37,-245],[-8,-227],[-53,-237],[-74,-275],[-113,-293],[-149,-309],[-153,-349]],X,Y,1);
+        inkRoute(chart,[[150,-330],[111,-376],[66,-359],[26,-367],[-27,-393],[-81,-385],[-101,-350],[-126,-335],[-153,-349]],X,Y,1);
+      }
       if(stage===5 && ctl==='ship'){
         inkRoute(chart,SHIP.channel,X,Y,2);
       } else if(stage===5 && ctl==='boat') {
@@ -3868,6 +3895,9 @@ export function startRelief(host: HTMLElement) {
         inkRoute(chart,chartRoute,X,Y,2);
       }
     }
+    if(stage===5){chart.save();chart.font='bold 10px sans-serif';chart.fillStyle='#203f32';
+      for(const [px,pz,label] of areaLabels){const xx=X(px),yy=Y(pz);if(xx>2&&yy>12&&xx<W-12&&yy<Hh-4)chart.fillText(label,xx,yy);}
+      chart.restore();}
     const A = DOCK.apron;
     chart.fillStyle = '#8f8c80';
     chart.fillRect(
@@ -4209,7 +4239,7 @@ export function startRelief(host: HTMLElement) {
       const slip = T.MathUtils.clamp(-yawRate * speed * (soft ? 0.19 : 0.055), -3.2, 3.2);
       lat = T.MathUtils.damp(lat, slip, soft ? 3.1 : 7.8, h);
     } else {
-      const rate = ferryMode ? (ctl === 'ship' ? 0.42 : 0.79) : 1.45 * BS.turn[fleetBoat],
+      const rate = ferryMode ? (ctl === 'ship' ? 0.42 : 0.79) : 1.45 * BS.turn[fleetBoat] * steeringGain(S.aboard.length),
         target =
           ((inp.turn * rate * Math.max(Math.min(1, Math.abs(speed) / 2.5), inp.throttle !== 0 && !ferryMode ? 0.45 : 0)) / (1 + (speed / 18) * (speed / 18))) *
           (speed < 0 ? -1 : 1);
@@ -4223,6 +4253,9 @@ export function startRelief(host: HTMLElement) {
     flow.z = 0;
     if (boatMode || ferryMode) {
       currentAt(p.x, p.z, clock, flow);
+      if(boatMode && Math.abs(p.z-life.raft.position.z)<3.6 && Math.abs(p.x-life.raft.position.x)<2.3){
+        speed*=Math.exp(-1.8*h);flow.x+=(p.x<life.raft.position.x?-1:1)*1.8;
+      }
       if(boatMode && sliding && sandHeight(p.x,p.z)>.05)flow.x=flow.z=0;
       if (ferryMode) {
         flow.x *= 0.35;
@@ -4377,7 +4410,7 @@ export function startRelief(host: HTMLElement) {
       }
       // chars and islands: a hull deeper than the sand drags; islands are solid
       if (boatMode || ctl === 'ship') {
-        const draftNow = ctl === 'ship' ? 2.4 : BS.draft[fleetBoat] * level.boatScale;
+        const draftNow = ctl === 'ship' ? 2.4 : BS.draft[fleetBoat] * level.boatScale + passengerDraft(S.aboard.length);
         for (const sh of shoals) {
           const dx = x - sh.x, dz = z - sh.z, d = Math.hypot(dx, dz);
           if (!sliding && sh.solid && d < sh.r * 0.78 + r) { const nx = dx / (d || 1), nz = dz / (d || 1); x = sh.x + nx * (sh.r * 0.78 + r + 0.02); z = sh.z + nz * (sh.r * 0.78 + r + 0.02); impact(nx, nz, true); }
@@ -4714,7 +4747,7 @@ export function startRelief(host: HTMLElement) {
         1 - Math.exp(-4 * dt),
       );
       const heavy = ctl === 'ship' ? 0.12 : ctl === 'ferry' ? 0.35 : 1,
-        load = boatMode ? S.aboard.length * 0.03 + aboardCrates() * 0.02 : 0;
+        load = boatMode ? passengerDraft(S.aboard.length) + aboardCrates() * 0.02 : 0;
       p.y =
         (bow + stern + port + starboard) * 0.25 * heavy - BS.draft[fleetBoat] * (boatMode ? 0.12 : 0) - load;
       if(boatMode&&sliding)p.y=Math.max(p.y,sandHeight(x,z)+.12)+.36*Math.sin(Math.PI*hop/.48);
@@ -4737,6 +4770,7 @@ export function startRelief(host: HTMLElement) {
         low ? 'Low' : 'High',
       );
     }
+    if(boatMode)updateDemo(vehicle,x,z,heading,clock,S.aboard.length,1.4*level.boatScale);
     wake.update(dt,clock);
     if (boatMode || ctl === 'ferry' || ctl === 'ship') updateRiver(dt, x, z);
     // ---- objective of this moment --------------------------------------------------------------------------
@@ -5077,15 +5111,17 @@ export function startRelief(host: HTMLElement) {
         const ho = holdObj;
         onComplete = () => {
           ho.act();
+          if(mission===1 && ho.id==='famA')duskStarted=clock;
           audio?.success();
           saveCkpt();
-          if (objDone()) finishLevel();
+          if (objDone() && !arrivals.size) finishLevel();
         };
       } else {
         if (nearest) t = nearest;
         if (near.length) block = near[0].block();
+        else if(nearest && d2(nearest.x,nearest.z)<12 && !calm)block='Dock approach · reduce speed below 5 km/h and let sideways drift settle';
       }
-      if (!nearest && !done && objDone()) finishLevel();
+      if (!nearest && !done && !arrivals.size && objDone()) finishLevel();
     }
     // Dispatch reads the same stage, cargo and rescue target that enable the interaction.
     // A resumed checkpoint goes directly to its current call instead of replaying old dialogue.
@@ -5122,6 +5158,13 @@ export function startRelief(host: HTMLElement) {
         const id = (t as Partial<Obj>).id;
         line = elapsed - riverEntryTime < 12 || !id ? chapter.afloat : riverCalls[id] || chapter.afloat;
       }
+      if(mission===1 && boatMode){
+        if(S.aboard.includes(0))line='পুরোনো ঘাট ডুবে গেছে। শাপলা স্কুলের আলোকিত উঁচু ঘাটে নিন। আসন খালি থাকলে সাঁকোপাড়ার প্রবীণকেও তুলতে পারেন।';
+        else if(Math.hypot(x-PLACES.A.x,z-PLACES.A.z)<65){
+          const dx=PLACES.A.x-x,dz=PLACES.A.z-z;
+          line='ভোলার চর থেকে ডাক · '+(dx*Math.cos(heading)-dz*Math.sin(heading)>0?'ডানে':'বাঁয়ে')+' বাঁশের বারান্দায় আমরা দুজন। ধীরে ভিড়ুন।';
+        }else line='ভোলার চরে দুইজন অপেক্ষায়। দক্ষিণের সরু খালে পথ কম। উত্তরের চওড়া পথে ভেলা ও বাঁকের স্রোত দেখুন।';
+      }
       transmit(speaker, line);
       radio.hidden = false;
     }
@@ -5157,6 +5200,16 @@ export function startRelief(host: HTMLElement) {
       a.setXYZ(0, x, 0.9, z);
       a.setXYZ(1, holdObj!.x, 1.7, holdObj!.z);
       a.needsUpdate = true;
+    }
+    for(const [i,start] of arrivals){
+      const u=Math.min(1,(clock-start)/2.8),slot=schoolSlots[i];
+      passengers[i].position.set(slot.x,slot.y+.035*Math.abs(Math.sin(u*Math.PI*6)),slot.z+2*(1-u));
+      if(u===1)arrivals.delete(i);
+    }
+    if(duskStarted>=0){
+      const u=Math.min(1,(clock-duskStarted)/24);
+      atmo?.twilight(u);
+      if(u===1){setLook('dusk');duskStarted=-1;}
     }
     // waiting villagers signal for help
     for (const [i, pp] of passengers.entries()) {
@@ -5329,8 +5382,8 @@ export function startRelief(host: HTMLElement) {
       land ? 0 : ctl === 'ferry' || ctl === 'ship' ? 2 : walk || ctl === 'heli' ? 3 : 4,
       speed,
       inp.throttle,
-      Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7)) / 125),
-      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4,
+      Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7),Math.hypot(x+153,z+349),Math.hypot(x-510,z+210)) / 125),
+      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4, exposure(x,z),
     );
     const sd = atmo ? atmo.sunDirection : new T.Vector3(0.5, 0.7, 0.4);
     sun.position.set(x + sd.x * 70, Math.max(24, sd.y * 70), z + sd.z * 70);
@@ -5590,7 +5643,7 @@ export function startRelief(host: HTMLElement) {
       onComplete();
     }
   }
-  setLook(mission === 6 || level.look === 'dusk' ? 'dusk' : 'day');
+  setLook((mission===1 && S.aboard.length>0) || mission === 6 || level.look === 'dusk' ? 'dusk' : 'day');
   if (new URLSearchParams(location.search).has('debug'))
     (window as any).__flood = {
       get: () => ({

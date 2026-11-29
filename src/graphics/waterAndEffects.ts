@@ -2,6 +2,7 @@
  * Renders floodwater and recycles wake particles. sampleWaterHeight supplies the river height at a world position for vessel motion.
  * Referenced by: boatController.ts, relief.ts, sceneManager.ts.
  */
+import { exposure,zoneShader } from '../world/waterZones';
 import { Water } from 'three/addons/objects/Water.js';
 import * as THREE from 'three';
 
@@ -59,10 +60,10 @@ const riverWaves = [
 export function sampleWaterHeight(x: number,z: number,time: number) {
   let y=0;
   for (const [a,kx,kz,w,phase] of riverWaves) y+=a*Math.sin(kx*x+kz*z-w*time+phase);
-  return y;
+  return y*exposure(x,z);
 }
-const waveGLSL = 'float riverHeight(vec2 p,float t){return ' + riverWaves.map(([a,kx,kz,w,phase]) =>
-  a+'*sin(dot(p,vec2('+kx+','+kz+'))-'+w+'*t+'+phase+')').join('+')+';}';
+const waveGLSL = zoneShader+'float riverHeight(vec2 p,float t){return riverExposure(p)*(' + riverWaves.map(([a,kx,kz,w,phase]) =>
+  a+'*sin(dot(p,vec2('+kx+','+kz+'))-'+w+'*t+'+phase+')').join('+')+');}';
 
 // Pack vertices near the camera where the hull meets water. Farther out, reflections read as the horizon.
 function riverGrid(segments:number) {
@@ -123,9 +124,9 @@ export class FloodWaterSurface {
     // Derivatives of the two long swells bend reflected light. Fine ripple normals supply the shorter waves.
     const longSlope = riverWaves.slice(0,2).map(([a,kx,kz,w,phase]) =>
       `vec2(${kx},${kz})*${a}*cos(dot(worldPosition.xz,vec2(${kx},${kz}))-${w}*riverTime+${phase})`).join('+');
-    reflective.fragmentShader = 'uniform float riverTime;\n' + reflective.fragmentShader.replace(
+    reflective.fragmentShader = zoneShader+'uniform float riverTime;\n' + reflective.fragmentShader.replace(
       'vec3 diffuseLight = vec3(0.0);',
-      `vec2 slope=${longSlope};
+      `vec2 slope=(${longSlope})*riverExposure(worldPosition.xz);
        surfaceNormal=normalize(surfaceNormal + vec3(-slope.x,0.,-slope.y)*2.4);
        vec3 diffuseLight = vec3(0.0);`);
     this.reflection.rotation.x = -Math.PI / 2;
@@ -133,7 +134,7 @@ export class FloodWaterSurface {
     // Inland floodwater carries silt. Preserve its body colour even at grazing angles.
     this.reflection.material.fragmentShader = this.reflection.material.fragmentShader.replace(
       'vec3 outgoingLight = albedo;',
-      'vec3 outgoingLight = mix(waterColor * (0.82 + 0.28 * surfaceNormal.y), albedo, 0.18 + 0.40 * reflectance);',
+      'vec3 outgoingLight = mix(waterColor * mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(worldPosition.xz)*.76) * (0.82 + 0.28 * surfaceNormal.y), albedo, 0.18 + 0.40 * reflectance);',
     );
     this.material = new THREE.MeshStandardMaterial({
       color: 0x1a6870,
@@ -170,7 +171,7 @@ export class FloodWaterSurface {
         `,
       );
 
-      shader.fragmentShader =
+      shader.fragmentShader = zoneShader +
         `
         uniform float uTime;
         uniform sampler2D uWaterNormalMap;
@@ -206,7 +207,7 @@ export class FloodWaterSurface {
 
         // Fresnel-inspired grazing angle & wave-crest sheen
         float crestHighlight = smoothstep(0.32, 0.78, rippleN.x + rippleN.y + vWaveHeight * 4.5);
-        diffuseColor.rgb = mix(baseCol, skyGlint, crestHighlight * 0.30);
+        diffuseColor.rgb = mix(baseCol, skyGlint, crestHighlight * 0.30)*mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(vWorldPos.xz)*.76);
         `,
       );
 
