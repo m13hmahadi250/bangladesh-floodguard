@@ -1,3 +1,11 @@
+v21 · ভাইভা ও সোর্স ম্যাপ
+প্রশ্ন: ট্রাকের রাস্তা কীভাবে ছোট হলো? src/relief.ts-এর startZ থেকে পশ্চিম ঘাটের দিকে z কমে। src/levels.ts-এ গুদাম ও inspection stop-এর z নির্ধারিত। সময়ের হিসাব শুধু চালানোর জন্য; loading, parking ও ferry আলাদা।
+প্রশ্ন: চাকা রাস্তার ঢাল অনুসরণ করে কীভাবে? src/roadSurface.ts → roadRise(z, level) → relief.ts-এর ribbon, embank ও truckGroundY। একই উচ্চতা থেকে সড়কের mesh এবং ট্রাকের অবস্থান গণনা হয়। দুই পাশে height sample নিয়ে pitch নির্ধারণ করা হয়।
+প্রশ্ন: কাদার ছবি কোথায়? addMud একটি CanvasTexture তৈরি করে। আলাদা mud image download লাগে না। দুই লেন ও verge জুড়ে একই surface test গ্রিপ কমায়। পাকা রাস্তার ছবিগুলো public/assets/road-এ।
+প্রশ্ন: জ্যাম কীভাবে ছাড়ে? src/graphics/ghat.ts → dressGhat। সামনে একই দিকে চলা গাড়ির ফাঁক ও সময় অনুযায়ী target speed বদলায়। বিপরীত লেনেও ট্রাফিক চলে।
+প্রশ্ন: UI ও browser icon কোথায়? src/atlas.css-এ layout, src/relief.ts-এ campaign touch input, src/controller.ts-এ gamepad mapping। index.html ট্যাবের public/favicon.png লোড করে। Home Screen-এর জন্য public/game.webmanifest ও game-icon.png।
+প্রশ্ন: লাইভ আপডেট করব কীভাবে? src ও public সম্পাদনা করে npm run build চালান। লোকাল preview এবং Vercel একই dist ব্যবহার করে। নিচের পুরোনো version notes ইতিহাস হিসেবে রাখা হয়েছে।
+
 v18 — src/relief.ts filters marine throttle, models sand contact and searches for nearby clear water on R/L3. src/graphics/humanFigure.ts builds the continuous draped garments.
 
 v17 · দুই ঘাট ও মালবাহী জাহাজ

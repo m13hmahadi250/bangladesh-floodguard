@@ -4,6 +4,23 @@
 
 Drive relief supplies to the ghat, park your truck aboard a ferry, and take the helm for the crossing. At the opposite bank, operate the crane to launch your boat and lower a cargo pallet. Follow winding river channels to reach stranded residents and bring them to shelter.
 
+## v21 · Monsoon road campaign
+
+ট্রাক নিয়ে গ্রামের গুদাম থেকে সরঞ্জাম তুলে পশ্চিম ঘাটে পৌঁছান। রাস্তার উত্তর–দক্ষিণ বিস্তার এখন প্রায় এক কিলোমিটার। লক্ষ্য স্বাভাবিক গতিতে ৬০–৯০ সেকেন্ড ড্রাইভিং। গুদামে থামা, মাল তোলা ও ফেরিতে পার্ক করার সময় আলাদা।
+
+| Mission | Road challenge |
+| --- | --- |
+| 1 | Village lane · প্রথম ঢাল ও দুই লেন জুড়ে কাদা |
+| 2 | District road · দুই ডিপোতে থামা ও ভেজা বাঁক |
+| 3 | Hill road · দ্বিতীয় কাদামাটির অংশ ও মেডিকেল সরঞ্জাম |
+| 4 | Haulage road · ভারী মাল নিয়ে ঢাল পার হওয়া |
+| 5 | Highway · ডিভাইডার, পণ্য ও স্ট্র্যাপ পরীক্ষা |
+| 6 | Storm detour · ভাঙা মূল রাস্তা ও ব্যস্ত বিকল্প পথ |
+
+**Driving tip.** কাদার আগে গতি কমান। ধীর ট্রাফিকের পেছনে ফাঁক রাখুন এবং সামনে জায়গা পেলে পাশ কাটান। মিশনগুলো মেনু থেকেই আলাদাভাবে খেলা যায়।
+
+**Resources and viva.** ফাইলের কাজ ও কোডের সংযোগ জানতে [PROJECT_GUIDE.txt](PROJECT_GUIDE.txt) দেখুন। Browser tab-এর নৌকা আইকনটি `public/favicon.png`।
+
 ## Play locally
 
 On Windows, extract the full game and double-click **START-GAME.bat** with Node.js or Python 3 installed. The bundled build is in `dist/`.

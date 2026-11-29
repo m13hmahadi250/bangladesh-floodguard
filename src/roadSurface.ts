@@ -6,11 +6,15 @@ import * as T from 'three';
 
 // A deterministic local texture shared by mud strips. Alpha feathers the
 // verge into the existing asphalt and the two dark ruts follow the road UVs.
-export function addMud(scene: T.Scene, roadX: (z: number) => number, level: number) {
-  // Rut position and shoulder placement repeat deterministically on reload.
-  const strips=[4510,4210,3820,3430,2920,2410,2120,1860,1390,1030,795,535,345]
-    .map((z,i)=>({z,length:34+(i%4)*9,offset:(i%2===0?1:-1)*2.4}));
-  if(level===6) for(let z=805;z<=1050;z+=35) for(const offset of [-4,0,4]) strips.push({z,length:42,offset});
+// Restrict rolling grades to rural stretches; terminal ramps and depot yards stay level.
+export function roadRise(z:number, level:number) {
+  const t=(z-305)/195;
+  if(t<=0 || t>=1) return 0;
+  return Math.sin(Math.PI*t)**2 * (2+level*.95) * (1+.58*Math.sin(t*Math.PI*(2+level*.45)));
+}
+export function addMud(scene:T.Scene, roadX:(z:number)=>number, level:number, half:number) {
+  const strips=[{z:360+level*9,length:105+level*4,offset:0}];
+  if(level>=3) strips.push({z:160,length:62+level*4,offset:0});
   const w = 192,
     h = 384,
     c = document.createElement('canvas');
@@ -44,18 +48,35 @@ export function addMud(scene: T.Scene, roadX: (z: number) => number, level: numb
   });
   // Align the visual patch with the road centre at this section.
   for (const strip of strips) {
-    const g = new T.PlaneGeometry(5.4, strip.length, 10, 40);
+    const g = new T.PlaneGeometry(half*2+6, strip.length, 10, 40);
     g.rotateX(-Math.PI / 2);
     const attr = g.getAttribute('position');
     for (let i = 0; i < attr.count; i++) {
       const z = strip.z + attr.getZ(i);
-      attr.setXYZ(i, roadX(z) + strip.offset + attr.getX(i), 1.337+.046*(.5+.5*Math.sin(z*1.8))+.03*Math.cos(attr.getX(i)*2.4+z*.83), z);
+      attr.setXYZ(i, roadX(z) + strip.offset + attr.getX(i), roadRise(z,level)+1.43+.046*(.5+.5*Math.sin(z*1.8))+.03*Math.cos(attr.getX(i)*2.4+z*.83), z);
     }
     g.computeVertexNormals();g.computeBoundingSphere();
     const mesh = new T.Mesh(g, material);
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
+  // Shallow sheets of standing water share the approach to each muddy stretch.
+  const waterMat=new T.MeshStandardMaterial({color:0x718e81,roughness:.18,transparent:true,opacity:.72});
+  for(const strip of strips){
+    const z=strip.z-strip.length*.5-16;
+    const geometry=new T.PlaneGeometry(half*1.7,24,6,12);
+    geometry.rotateX(-Math.PI/2);
+    const points=geometry.getAttribute('position');
+    for(let i=0;i<points.count;i++){
+      const dz=points.getZ(i), at=z+dz;
+      const edge=Math.sqrt(Math.max(.005,1-(dz/12)**2));
+      points.setXYZ(i,roadX(at)+points.getX(i)*edge,1.36+roadRise(at,level),at);
+    }
+    geometry.computeVertexNormals();
+    const pool=new T.Mesh(geometry,waterMat);
+    scene.add(pool);
+  }
   return (x: number, z: number) =>
-    strips.some((s) => Math.abs(z - s.z) < s.length / 2 && Math.abs(x - roadX(z) - s.offset) < 2.55);
+    strips.some(s=>((z-(s.z-s.length*.5-16))/12)**2+((x-roadX(z))/(half*.85))**2<1) ||
+    strips.some((s) => Math.abs(z - s.z) < s.length / 2 && Math.abs(x - roadX(z) - s.offset) < half+3);
 }

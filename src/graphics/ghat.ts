@@ -1,3 +1,4 @@
+import { roadRise } from '../roadSurface';
 /**
  * Builds the ferry passenger deck, markets, pedestrians and road traffic. Its update callback advances local movement as the player travels.
  * Referenced by: relief.ts.
@@ -48,7 +49,7 @@ function sign(parent: T.Group, name: string) {
   q.position.set(0, 3.1, 2.55);
   parent.add(q);
 }
-export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (z: number) => number, roadEnd:number) {
+export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (z: number) => number, roadEnd:number, level=1) {
   const outfits = ['saree', 'tupi_kurta', 'salwar', 'lungi_shirt'] as const;
   const colours = [0xa55562, 0xddd4ac, 0x307e78, 0x5279a1, 0x977e46, 0x814586];
   const walkers: {
@@ -122,7 +123,7 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
   for (let i = 0; i < 3; i++)
     person(ferry, -3.65 + (i % 2) * 0.55, deckY + 0.12, (i - 1) * length * 0.28, 8 + i, 0.65);
   // Construct road vehicles once; the returned update function moves these same meshes each frame.
-  const traffic = Array.from({ length: 14 }, (_, i) => {
+  const traffic = Array.from({ length: 6+level }, (_, i) => {
     const g = new T.Group(),
       kind = i % 3,
       bus = kind === 0,
@@ -163,7 +164,7 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
       part(g, sx * w * 0.35, 1, -l / 2 - 0.03, 0.28, 0.18, 0.06, ivory);
     }
     scene.add(g);
-    return { g, dir: i % 2 ? 1 : -1, z: 110 + i * (roadEnd-180)/14, v: 8 + (i % 5), length: l };
+    return { g, dir: i % 2 ? 1 : -1, z: 110 + i * (roadEnd-180)/(6+level), pace:8, v: 8 + (i % 5), length: l };
   });
   return function update(
     dt: number,
@@ -190,11 +191,16 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
     for (const a of traffic) {
       const lane = (z: number) => (closed ? bypass(z) : roadX(z)) + a.dir * 5.4;
       const ahead = (player.z - a.z) * a.dir;
+      // A flooded bottleneck releases vehicles in waves. Keep a gap to the leader.
+      const gap=traffic.reduce((best,b)=>b!==a && b.dir===a.dir && (b.z-a.z)*a.dir>0 ? Math.min(best,(b.z-a.z)*a.dir-(a.length+b.length)/2) : best,Infinity);
+      const jam=a.z>175 && a.z<250 && (time%16)<5+level*.5;
+      const desired=Math.min(jam?1.8:a.v, Math.max(0,(gap-3)*.8));
+      a.pace=T.MathUtils.damp(a.pace,desired,2,dt);
       if (!(onRoad && ahead >= 0 && ahead < a.length * 0.5 + 9 && Math.abs(player.x - lane(a.z)) < 2.5))
-        a.z += a.dir * a.v * dt;
+        a.z += a.dir * Math.min(a.pace*dt,Math.max(0,gap-2));
       if (a.z > roadEnd+15) a.z = 70;
       if (a.z < 70) a.z = roadEnd+15;
-      a.g.position.set(lane(a.z), 1.32, a.z);
+      a.g.position.set(lane(a.z), 1.32+roadRise(a.z,level), a.z);
       a.g.rotation.y = Math.atan2(lane(a.z + 1) - lane(a.z - 1), 2) + (a.dir > 0 ? Math.PI : 0);
       a.g.visible = Math.abs(player.z - a.z) < 425;
     }

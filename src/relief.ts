@@ -49,7 +49,7 @@ import { loadSaveData } from './storage/saveSystem';
 import { ferryDetails, mooredLaunch } from './graphics/portVessels';
 import {roadSection, craneRate, pierContact} from './world/shoreHandling';
 import { Controller } from './controller';
-import { addMud } from './roadSurface';
+import { addMud, roadRise } from './roadSurface';
 import { BOAT_SPECS as BS } from './world/fleet';
 import { dispatchGear } from './dispatchGear';
 import { expeditionSound } from './expeditionSound';
@@ -130,7 +130,7 @@ const dispatch = {
   depot: level.depots[0].z,
 };
 const gateCount = level.gates;
-const startZ = 4700 + mission * 115,
+const startZ = 960 + mission * 18,
   depotZ = dispatch.depot;
 // The paved half-width is shared by both road meshes and the driveable corridor.
 const ROAD_HALF = ROAD_STYLE.half;
@@ -149,7 +149,7 @@ const DOCK = {
   legZ: -66,
   launch: { x: 87, z: -108 },
 };
-const BYP = { z0: 560, z1: 1260, amp: 105, min: 800, max: 1050 }; // main road is damaged on [min,max]; the bypass leaves and rejoins it
+const BYP = { z0: 505, z1: 675, amp: 24, min: 565, max: 620 }; // main road is damaged on [min,max]; the bypass leaves and rejoins it
 const bypassX = (z: number) => {
   if (z <= BYP.z0 || z >= BYP.z1) return roadX(z);
   const u = (z - BYP.z0) / (BYP.z1 - BYP.z0);
@@ -333,7 +333,7 @@ export function startRelief(host: HTMLElement) {
       idx: number[] = [];
     for (let z = z0, i = 0; z <= z1; z += 5, i++) {
       for (const side of [-1, 1]) {
-        pos.push(cx(z) + (side * width) / 2, height, z);
+        pos.push(cx(z) + (side * width) / 2, height + roadRise(z,mission), z);
         uv.push(((side + 1) / 2) * width / 10, z / 180);
       }
       if (i) {
@@ -370,7 +370,7 @@ export function startRelief(host: HTMLElement) {
         [width / 2, height],
         [width / 2 + slope, -0.6],
       ]) {
-        pos.push(cx + dx, y, z);
+        pos.push(cx + dx, y + (y>0 ? roadRise(z,mission) : 0), z);
         uv.push(dx / 6, z / 6);
       }
       if (i) {
@@ -408,7 +408,7 @@ export function startRelief(host: HTMLElement) {
     const line = (off: number, w: number, mat: T.Material, h = 1.318) => ribbon(w, h, mat, (z: number) => roadX(z) + off);
     const dashes = (off: number, mat: T.Material, len = 3.5, gap = 12) => {
       const n = Math.floor((startZ + 10) / gap), inst = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.015, len), mat, n), o = new T.Object3D();
-      for (let i = 0; i < n; i++) { const z = 27 + i * gap; o.position.set(roadX(z) + off, 1.318, z); o.rotation.y = Math.atan((roadX(z + 1) - roadX(z - 1)) / 2); o.updateMatrix(); inst.setMatrixAt(i, o.matrix); }
+      for (let i = 0; i < n; i++) { const z = 27 + i * gap; o.position.set(roadX(z) + off, 1.318+roadRise(z,mission), z); o.rotation.y = Math.atan((roadX(z + 1) - roadX(z - 1)) / 2); o.updateMatrix(); inst.setMatrixAt(i, o.matrix); }
       scene.add(inst);
     };
     const m = ROAD_STYLE.marks, h = ROAD_HALF;
@@ -601,7 +601,7 @@ export function startRelief(host: HTMLElement) {
     scene.add(h);
     obstacles.push({ x, z, r: 4.8 * size });
   }
-  for (const [n, z] of [4650, 4330, 3890, 3530, 3220, 2850, 2570, 2280, 2020, 1740, depotZ, 1160, 940, 705, 460, 255, 100].entries()) {
+  for (const [n, z] of [startZ-30, depotZ, 705, 255, 100].entries()) {
     if (level.bypass && z >= BYP.z0 - 60 && z <= BYP.z1 + 60 && z !== depotZ) continue;
     const side = n % 2 ? 1 : -1,
       x = roadX(z) + side * 37;
@@ -762,7 +762,7 @@ export function startRelief(host: HTMLElement) {
   ferryDetails(ferry,FERRY_HALF);
   mooredLaunch(scene,GHAT_X-32,9,'এম ভি সন্ধ্যা',0x316a68);
   mooredLaunch(scene,GHAT_X-50,13,'এম ভি কীর্তনখোলা',0x934c45);
-  const harbour = dressGhat(scene, ferry, FERRY_HALF, roadX, startZ);
+  const harbour = dressGhat(scene, ferry, FERRY_HALF, roadX, startZ, mission);
   let traffic: ReturnType<typeof harbour> = [];
   const bowRamp = new T.Group();
   bowRamp.position.set(0, 1.16, bowZ);
@@ -2044,7 +2044,7 @@ export function startRelief(host: HTMLElement) {
     return level.bypass && z>BYP.z0 && z<BYP.z1 && Math.abs(x-alt)<Math.abs(x-main) ? alt:main;
   }
   const truckGroundY = (x: number, z: number) =>
-    z > 25.2 ? 1.34 : z < 19.6 ? 1.17 : 1.17 + 0.17 * T.MathUtils.smoothstep(z, 19.6, 25.2);
+    z > 25.2 ? 1.34+roadRise(z,mission) : z < 19.6 ? 1.17 : 1.17 + 0.17 * T.MathUtils.smoothstep(z, 19.6, 25.2);
   function placeTruck(x: number, z: number, h: number) {
     truck.position.set(x, truckGroundY(x, z), z);
     heading = h;
@@ -3342,7 +3342,7 @@ export function startRelief(host: HTMLElement) {
     el('back').onclick = () => location.assign(location.pathname);
   }
   // ================================================================= road hazards, resume, keys
-  const muddy = addMud(scene, roadX, mission);
+  const muddy = addMud(scene, roadX, mission, ROAD_HALF);
   const potholes: { x: number; z: number; hit: boolean }[] = [];
   {
     const signAt = (z: number, label: string, off = 16.5, bg = '#17614f') => {
@@ -4432,7 +4432,7 @@ export function startRelief(host: HTMLElement) {
   }
 
   // ---- camera helpers --------------------------------------------------------------------------------
-  const pads = [4650, 4330, 3890, 3530, 3220, 2850, 2570, 2280, 2020, 1740, depotZ, 1160, 940, 705, 460, 255, 100]
+  const pads = [startZ-30, depotZ, 705, 255, 100]
     .filter((z) => !(level.bypass && z >= BYP.z0 - 60 && z <= BYP.z1 + 60 && z !== depotZ))
     .map((zz, n) => ({ x: roadX(zz) + (n % 2 ? 1 : -1) * 37, z: zz }));
   /** Lowest allowed camera height at (x,z): road, deck, apron or the moving water surface, so the camera never sinks under the ground. */
@@ -4662,7 +4662,7 @@ export function startRelief(host: HTMLElement) {
         T.MathUtils.clamp(-yawRate * speed * 0.0016, -0.06, 0.06),
         1 - Math.exp(-6 * dt),
       );
-      truck.rotation.x = pitchT;
+      truck.rotation.x = pitchT - (stage<=1 ? Math.atan((roadRise(z+1,mission)-roadRise(z-1,mission))/2)*Math.cos(heading) : 0);
       truck.rotation.z = rollT;
       truck.position.y =
         truckGroundY(x, z) + Math.sin(clock * 38) * 0.0035 * Math.min(1, Math.abs(speed) / 12);
