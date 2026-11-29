@@ -1,0 +1,38 @@
+# Bangladesh Floodguard
+
+**বাংলাদেশের বন্যায় উদ্ধার অভিযান** · A 3D browser game for the Computer Graphics Lab at IIUC.
+
+Drive relief supplies to the ghat, park your truck aboard a ferry, and take the helm for the crossing. At the opposite bank, operate the crane to launch your boat and lower a cargo pallet. Follow winding river channels to reach stranded residents and bring them to shelter.
+
+## Play locally
+
+On Windows, extract the full game and double-click **START-GAME.bat** with Node.js or Python 3 installed. The bundled build is in `dist/`.
+
+For development with Node.js 24:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed in the terminal. Keyboard and gamepad prompts change with the vehicle and mission stage. If your boat runs aground, press **R**, click the **left stick**, or choose **Refloat**.
+
+## Missions
+
+All six missions are selectable. Mission 1 introduces the convoy and village rescue. Mission 5 adds a cargo ship and a marked deep-water passage. Mission 6 includes a helicopter evacuation.
+
+## Deploy to Vercel
+
+Import the repository and use the project root containing `package.json`. The included `vercel.json` selects Vite, runs `npm run build`, and serves `dist/`. Run `npm run lint` to check TypeScript before building.
+
+## Explore the project
+
+| Path | Contents |
+| --- | --- |
+| `src/relief.ts` | Playable campaign, vehicle handling, crane, and rescue interactions |
+| `src/graphics/` | Character models, vehicles, water, and scenery |
+| `src/world/` | River layout and navigation |
+| `public/assets/` | Bundled game assets |
+| `tests/` | Simulation and scene checks |
+
+[বাংলা–English source guide](PROJECT_GUIDE.txt) · [Version notes](docs/VERSION_NOTES.md) · [Asset licenses](licenses/)
