@@ -64,3 +64,38 @@
 #op.touch-playing #storyRadio{bottom:100px;width:40vw;pointer-events:none}
 #op.touch-playing #speedo{bottom:4px;right:50%;transform:translateX(50%)}
 @media(max-width:800px){#op.touch-playing nav{max-width:49vw;flex-wrap:wrap}#op.touch-playing #topbar{max-width:48vw}}
+
+#op{width:100%;height:100dvh;overflow:hidden}
+#mobileTools,#screenHint:empty{display:none}
+#screenHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#123c34;color:white;padding:12px;z-index:12}
+#op.touch-playing{--edge:max(9px,env(safe-area-inset-left));--right:max(9px,env(safe-area-inset-right));--bottom:max(8px,env(safe-area-inset-bottom));--key:clamp(44px,9dvh,62px)}
+#op.touch-playing nav{top:max(4px,env(safe-area-inset-top));right:var(--right);max-width:48vw;padding:0;background:none;border:0;z-index:9}
+#op.touch-playing nav:not(.expanded)>button:not(#mobileTools):not(#pause){display:none}
+#op.touch-playing nav.expanded{background:#17392ff5;padding:4px;border-radius:8px}
+#op.touch-playing #mobileTools{display:inline-block}
+#op.touch-playing #pause,#op.touch-playing #mobileTools{width:44px;height:44px;font-size:20px}
+#op.touch-playing #pause{font-size:0}#op.touch-playing #pause::after{content:'Ⅱ';font-size:20px}
+#op.touch-playing #topbar{top:max(6px,env(safe-area-inset-top));left:calc(var(--edge) + 70px);width:auto;max-width:min(46vw,420px);min-width:0}
+#op.touch-playing #topbar .cell,#op.touch-playing :is(#brand,#phase,#panel,#legend,#distance,#bar){display:none}
+#op.touch-playing #topbar .obj{padding:4px 7px;min-width:0}
+#op.touch-playing #task{font:600 12px/1.2 system-ui;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#op.touch-playing aside{top:max(5px,env(safe-area-inset-top));left:var(--edge);bottom:auto;width:62px;height:auto;padding:2px;transform:none}
+#op.touch-playing aside canvas{width:100%;height:auto}
+#op.touch-playing #storyRadio{bottom:calc(var(--bottom) + 24px);width:min(40vw,360px);padding:3px 6px;max-width:40vw}
+#op.touch-playing #storyRadio small{display:none}
+#op.touch-playing #storyRadio p{font:12px/1.25 system-ui;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#op.touch-playing article{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--bottom) + 65px);max-width:35vw;font-size:11px;padding:3px 6px}
+#op.touch-playing article:has([data-state="route"]){display:none}
+#op.touch-playing #speedo{left:50%;right:auto;transform:translateX(-50%);bottom:var(--bottom);min-width:0;padding:1px 6px;font-size:11px}
+#op.touch-playing #speedo b{font-size:14px}
+#op.touch-playing .expedition-touch{left:var(--edge);right:var(--right);bottom:var(--bottom);align-items:end}
+#op.touch-playing .expedition-touch>div{grid-template-columns:repeat(2,var(--key));gap:5px}
+#op.touch-playing .expedition-touch button{width:var(--key);height:var(--key);min-width:0;padding:0;border-radius:50%;font:700 20px system-ui;background:#10352edb;color:#fff3cb;box-shadow:0 2px 6px #0005}
+#op.touch-playing .expedition-touch button:active{background:#956b2c}
+#op.touch-playing [data-code="KeyW"]{grid-column:2;grid-row:1}
+#op.touch-playing [data-code="KeyS"]{grid-column:2;grid-row:2}
+#op.touch-playing [data-code="KeyE"]{grid-column:1;grid-row:1}
+@media(max-height:500px){#op #end,#op #pauseCard{max-height:94dvh;overflow-y:auto}}
+/* Open mission options to read the full objective and the current radio message. */
+#op.touch-playing:has(nav.expanded) #task,#op.touch-playing:has(nav.expanded) #storyRadio p{display:block;overflow:visible}
+#op.touch-playing:has(nav.expanded) #storyRadio{width:min(62vw,490px);max-width:62vw}

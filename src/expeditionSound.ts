@@ -166,7 +166,7 @@ export function expeditionSound(volume = .75) {
       master.gain.setTargetAtTime(on ? .51 * volume : 0, ctx.currentTime, 0.04);
     },
     resume() {
-      void ctx.resume();
+      if(ctx.state !== 'running') void ctx.resume().catch(()=>{});
     },
   };
 }

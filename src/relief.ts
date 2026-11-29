@@ -162,7 +162,7 @@ export function startRelief(host: HTMLElement) {
   const recovery=document.createElement('button');recovery.textContent='↻ Refloat · R / L3';recovery.hidden=true;
   recovery.onclick=()=>refloat();el('op').querySelector('nav')!.prepend(recovery);
   const preferences = loadSaveData().settings;
-  const startLow = preferences.qualityPreset === 'Low' || (preferences.qualityPreset === 'Auto' && (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 4) <= 4));
+  const startLow = preferences.qualityPreset === 'Low' || (preferences.qualityPreset === 'Auto' && matchMedia('(pointer: coarse)').matches);
   const chapter = chapters[mission - 1];
   const radio = document.createElement('section');
   radio.id = 'storyRadio';
@@ -193,7 +193,7 @@ export function startRelief(host: HTMLElement) {
   let renderer: T.WebGLRenderer;
   let atmo: Atmosphere | undefined;
   try {
-    renderer = new T.WebGLRenderer({ antialias: !startLow });
+    renderer = new T.WebGLRenderer({ antialias: true });
   } catch {
     el('viewport').innerText = 'WebGL 2 is required. Enable hardware acceleration and reload.';
     el('exit').onclick = () => location.assign(location.pathname);
@@ -1837,7 +1837,7 @@ export function startRelief(host: HTMLElement) {
     audio = expeditionSound(preferences.masterVolume);
     audio.active(!muted);
     audio.resume();
-    host.requestFullscreen?.().catch(() => {});
+    enterFullscreen(false);
     lock();
   }
   renderer.domElement.onclick = () => {
@@ -1858,6 +1858,7 @@ export function startRelief(host: HTMLElement) {
   el('sound').textContent = muted ? 'Sound off' : 'Sound on';
   el('sound').onclick = () => {
     muted = !muted;
+    if (!muted) audio?.resume();
     audio?.active(!muted && !paused);
     el('sound').textContent = muted ? 'Sound off' : 'Sound on';
   };
@@ -3505,10 +3506,43 @@ export function startRelief(host: HTMLElement) {
   const touchPanel = document.createElement('div');
   touchPanel.className = 'expedition-touch';
   el('op').append(touchPanel);
-  const touchToggle = document.createElement('button');
-  touchToggle.textContent = 'Touch';
-  el('op').querySelector('nav')!.prepend(touchToggle);
-  touchToggle.onclick = () => { touchMode = !touchMode; if(touchMode) pad.keyboard(); };
+  // Browser fullscreen needs a user gesture. Installed iPhone web apps already use the standalone viewport.
+  const op = el('op');
+  const nav = op.querySelector('nav')!;
+  const toolsButton = document.createElement('button');
+  toolsButton.id = 'mobileTools';
+  toolsButton.textContent = '☰';
+  toolsButton.setAttribute('aria-label','Mission options');
+  toolsButton.setAttribute('aria-expanded','false');
+  nav.prepend(toolsButton);
+  const closeTools = () => { nav.classList.remove('expanded'); toolsButton.setAttribute('aria-expanded','false'); };
+  toolsButton.onclick = () => toolsButton.setAttribute('aria-expanded',String(nav.classList.toggle('expanded')));
+  const screenButton = document.createElement('button');
+  screenButton.textContent = 'Full screen';
+  nav.append(screenButton);
+  const hint = document.createElement('div');
+  hint.id = 'screenHint';
+  hint.setAttribute('role','status');
+  op.append(hint);
+  let hintTimer = 0;
+  async function enterFullscreen(explain: boolean) {
+    if (document.fullscreenElement || matchMedia('(display-mode: standalone)').matches) return;
+    try {
+      if (!host.requestFullscreen) throw new Error();
+      await host.requestFullscreen();
+    } catch {
+      if (!explain) return;
+      hint.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+        ? 'Safari → Share → Add to Home Screen → Open as Web App'
+        : 'Use your browser menu to install or open the game in full screen.';
+      clearTimeout(hintTimer);
+      hintTimer=window.setTimeout(()=>hint.textContent='',8000);
+    }
+  }
+  screenButton.onclick = () => { closeTools(); void enterFullscreen(true); };
+  nav.addEventListener('click', e => { if(e.target!==toolsButton) closeTools(); });
+  // A tap also resumes Web Audio after interruptions on mobile browsers.
+  op.addEventListener('pointerdown', () => { if(started && !muted && !paused) audio?.resume(); },{passive:true});
   // Use the campaign's existing key bindings for held actions and simultaneous steering.
   const pressed = new Map<number,string>();
   function touchKey(type: string, code: string) {
@@ -3531,7 +3565,7 @@ export function startRelief(host: HTMLElement) {
     }
   }
   window.addEventListener('keydown', e => { if(!sendingTouch && !e.repeat) { clearTouch(); touchMode=false; } });
-  window.addEventListener('pointerdown', e => { if(e.pointerType==='touch') touchMode=true; },true);
+  window.addEventListener('pointerdown', e => { if(e.pointerType==='touch') touchMode=true; else if(e.pointerType==='mouse' && !touchPanel.contains(e.target as Node)) touchMode=false; },true);
   window.addEventListener('blur',clearTouch);
   let finger: {id:number,x:number,y:number}|undefined;
   const touchCanvas = renderer.domElement;
@@ -3639,16 +3673,19 @@ export function startRelief(host: HTMLElement) {
     const touch = touchMode && !g;
     touchPanel.hidden = !touch || !started || done || paused;
     el('op').classList.toggle('touch-playing', !touchPanel.hidden);
-    touchToggle.setAttribute('aria-pressed',String(touch));
+    if(touchPanel.hidden) closeTools();
     if(touchPanel.hidden) clearTouch();
     for(const b of touchPanel.querySelectorAll('button')) {
       const code=b.dataset.code;
       b.hidden=(code==='KeyZ'||code==='ShiftLeft') ? !up : code==='KeyC' ? !(crane||up) : code==='KeyQ' ? !crane : code==='Space' ? walk : false;
-      if(code==='KeyW') b.textContent=crane?'Hoist':'Forward';
-      if(code==='KeyS') b.textContent=crane?'Lower':walk||up?'Back':'Reverse';
-      if(code==='KeyC') b.textContent=up?'Slide R':'View';
-      if(code==='Space') b.textContent=up?'Climb':'Brake';
-      if(code==='KeyE') b.textContent=crane?'Hook':'Interact';
+      const icons: Record<string,[string,string]> = {
+        KeyA:['◀','Left'],KeyD:['▶','Right'],KeyW:['▲',crane?'Hoist':'Forward'],
+        KeyS:['▼',crane?'Lower':'Reverse'],Space:[up?'↑':'Ⅱ',up?'Climb':'Brake'],
+        KeyE:['✋',crane?'Hook or release':'Hold to interact'],KeyQ:['↩','Leave crane'],
+        ShiftLeft:['↓','Descend'],KeyC:[up?'⇥':'◎',up?'Slide right':'Camera'],KeyZ:['⇤','Slide left']
+      };
+      const [icon,label]=icons[code!];
+      b.textContent=icon; b.title=label; b.setAttribute('aria-label',label);
     }
     const rows =
       !started || done
@@ -3730,12 +3767,14 @@ export function startRelief(host: HTMLElement) {
     if (!paused && !done) pause();
   };
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 1.5));
-    renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2));
+    const {width,height}=op.getBoundingClientRect();
+    renderer.setSize(width,height);
+    camera.aspect = width / Math.max(1,height);
     camera.updateProjectionMatrix();
   }
   window.onresize = resize;
+  window.visualViewport?.addEventListener('resize',resize);
   resize();
   if (startLow) {
     low = true;
@@ -4476,7 +4515,7 @@ export function startRelief(host: HTMLElement) {
       radio.hidden = true;
       pad.feedback.stop();
       renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, innerWidth, innerHeight);
+      renderer.setViewport(0, 0, op.clientWidth, op.clientHeight);
       renderer.render(scene, camera);
       return;
     }
@@ -5516,12 +5555,12 @@ export function startRelief(host: HTMLElement) {
       revCam.position.set(tr.ax - tr.ux * 4.7, yy + 2.7, tr.az - tr.uz * 4.7);
       revCam.lookAt(tr.ax - tr.ux * 24, yy + 0.9, tr.az - tr.uz * 24);
       renderer.setScissorTest(true);
-      renderer.setViewport(r.left, innerHeight - r.bottom, r.width, r.height);
-      renderer.setScissor(r.left, innerHeight - r.bottom, r.width, r.height);
+      renderer.setViewport(r.left, op.clientHeight - r.bottom, r.width, r.height);
+      renderer.setScissor(r.left, op.clientHeight - r.bottom, r.width, r.height);
       renderer.clearDepth();
       renderer.render(scene, revCam);
       renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, innerWidth, innerHeight);
+      renderer.setViewport(0, 0, op.clientWidth, op.clientHeight);
     }
     if (!walk && stage <= 1 && hold >= duration) {
     }
