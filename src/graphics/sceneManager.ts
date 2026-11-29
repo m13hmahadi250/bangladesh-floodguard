@@ -876,6 +876,7 @@ export class FloodRescueSceneManager {
         const modal = document.querySelector('.atlas-home.modal-open > div:last-child, .fixed.z-30');
         pad.menu(modal || document);
       }
+      if (pad.active !== this.usingPad) document.documentElement.classList.toggle('menu-pad',pad.active);
       this.usingPad = pad.active;
       document.documentElement.classList.toggle('river-pad', pad.active && this.screenMode === 'playing');
       this.updateFrame(dt, rawDt);

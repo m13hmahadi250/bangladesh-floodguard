@@ -73,6 +73,20 @@ export const GameMenus: React.FC<GameMenusProps> = ({
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
 
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const touch = (value:boolean) => root.classList.toggle('menu-touch',value);
+    touch(matchMedia('(pointer: coarse)').matches);
+    const pointer = (e:PointerEvent) => touch(e.pointerType === 'touch');
+    const keyboard = () => touch(false);
+    window.addEventListener('pointerdown',pointer);
+    window.addEventListener('keydown',keyboard);
+    return () => {
+      window.removeEventListener('pointerdown',pointer);
+      window.removeEventListener('keydown',keyboard);
+      root.classList.remove('menu-touch','menu-pad');
+    };
+  }, []);
   const validCheckpoint = saveData.checkpoint;
   // v5: the six levels run in one engine and keep their own progress and checkpoints.
   const v5Progress: Record<string, { stars: number; best: number }> = (() => {
@@ -111,13 +125,14 @@ export const GameMenus: React.FC<GameMenusProps> = ({
           <div className="atlas-imprint">RIVER ATLAS<br/>OF BANGLADESH</div>
           <div className="atlas-heading">
             <svg viewBox="0 0 120 48" width="108" aria-hidden="true" fill="currentColor"><path d="M8 26l18 2 6-13h29l10 8 37-5-13 15H22z M39 12V5h11v7z"/><path d="M4 40q12-7 25-2t25 0 25 0 33-2" fill="none" stroke="currentColor" strokeWidth="3"/></svg>
-            <h1>FLOODGUARD</h1><p>Bangladesh Flood Rescue</p>
+            <h1 aria-label="Floodguard"><svg viewBox="0 0 720 92" aria-hidden="true" focusable="false"><text x="8" y="72" textLength="704" lengthAdjust="spacingAndGlyphs" fontSize="90" fontWeight="bold" fill="currentColor">FLOODGUARD</text></svg></h1><p>Bangladesh Flood Rescue</p>
           </div>
           <nav aria-label="Main menu">
             <button onClick={() => v5CkptLevel ? location.assign(location.pathname + '?campaign=' + v5CkptLevel + '&continue=1#relief') : validCheckpoint ? onContinueCheckpoint() : launchMeghna()}><Play/> {v5CkptLevel || validCheckpoint ? 'Continue' : 'Start expedition'}</button>
             <button onClick={()=>onSetModal('missions')}><Compass/> Missions</button>
             <button onClick={()=>onSetModal('settings')}><Settings/> Settings</button>
           </nav>
+          <div className="atlas-input-hints" aria-label="Menu controls"><span data-for="keys"><kbd>Tab</kbd> Choose <kbd>Enter</kbd> Select</span><span data-for="pad"><kbd>✥</kbd> D-pad <kbd>A</kbd> Select</span><span data-for="touch">Tap to select · Swipe to scroll</span></div>
           <div className="atlas-links"><button onClick={()=>onSetModal('howto')}>How to play</button><button onClick={()=>onSetModal('credits')}>Credits</button></div>
         </section>
         {/* Right Side: Contextual Menu Sub-Panel */}
@@ -180,7 +195,7 @@ export const GameMenus: React.FC<GameMenusProps> = ({
                   <div className="bg-[#102542] p-3.5 rounded-lg border border-slate-800">
                     <h3 className="font-bold text-orange-400 text-sm mb-1">2. Boarding & 4-Seat Capacity</h3>
                     <p>
-                      ঘাটের খুব কাছে বোট প্রায় স্থির করুন। নির্দেশনা এলে কীবোর্ডে <strong>E</strong> বা কন্ট্রোলারে <strong>A</strong> ধরে রাখুন। চারটি আসনে যাত্রী ও রসদের জায়গা ভাগ হয়।
+                      ঘাটের খুব কাছে বোট প্রায় স্থির করুন। নির্দেশনা এলে <strong className="atlas-input-hints"><span data-for="keys">কীবোর্ডে E</span><span data-for="pad">কন্ট্রোলারে A</span><span data-for="touch">স্ক্রিনের ✋ বাটন</span></strong> ধরে রাখুন। চারটি আসনে যাত্রী ও রসদের জায়গা ভাগ হয়।
                     </p>
                   </div>
 

@@ -99,3 +99,20 @@
 /* Open mission options to read the full objective and the current radio message. */
 #op.touch-playing:has(nav.expanded) #task,#op.touch-playing:has(nav.expanded) #storyRadio p{display:block;overflow:visible}
 #op.touch-playing:has(nav.expanded) #storyRadio{width:min(62vw,490px);max-width:62vw}
+
+/* Scale the entire wordmark with the paper column, including on ultrawide monitors. */
+.atlas-home{height:100dvh}
+.atlas-heading h1{width:100%;max-width:650px;margin:8px auto;line-height:0}
+.atlas-heading h1 svg{display:block;width:100%;height:auto;font-family:Georgia,serif;letter-spacing:normal}
+.atlas-leaf{padding-inline:clamp(26px,4vw,64px);padding-block:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-bottom));justify-content:safe center}
+.atlas-leaf>*{flex-shrink:0}
+.atlas-links{flex-wrap:wrap;justify-content:center}
+.atlas-leaf nav button svg{flex:none}
+.atlas-input-hints{font:600 13px/1.6 system-ui;color:#24493e;text-align:center}
+.atlas-input-hints [data-for]{display:none}
+html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.menu-touch:not(.menu-pad) .atlas-input-hints [data-for=touch],html.menu-pad .atlas-input-hints [data-for=pad]{display:inline}
+.atlas-input-hints kbd{padding:2px 5px;border:1px solid #6e806a;border-radius:4px;background:#f4ecd7}
+.menu-pad .atlas-input-hints kbd{border-radius:50%;background:#214e42;color:white}
+.menu-touch .atlas-leaf button{min-height:44px}
+@media(max-width:520px){.atlas-leaf{width:86%;padding-inline:8%}.atlas-heading p{font-size:clamp(14px,4.5vw,22px)}}
+@media(max-height:500px){.atlas-leaf{gap:7px}.atlas-heading h1{max-width:300px}.atlas-leaf nav{padding-block:2px}.atlas-heading>svg{height:24px}}
