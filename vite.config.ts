@@ -2,6 +2,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('.', import.meta.url));
 import path from 'path';
 import { defineConfig } from 'vite';
 
@@ -20,8 +22,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(root, 'dist');
+          const srcAssets = path.resolve(root, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
@@ -30,9 +32,15 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
+      alias: [{ find: /^three$/, replacement: path.join(root, 'node_modules/three/src/Three.js') }, { find: '@', replacement: root }],
+    },
+    build: {
+      rolldownOptions: { output: { codeSplitting: { groups: [
+        { name: 'three-shaders', test: /three\/src\/renderers\/shaders\//, priority: 4 },
+        { name: 'three-renderer', test: /three\/src\/renderers\//, priority: 3 },
+        { name: 'three-core', test: /three\/src\//, priority: 2 },
+        { name: 'react-runtime', test: /node_modules\/(react|react-dom|scheduler)\// },
+      ] } } },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

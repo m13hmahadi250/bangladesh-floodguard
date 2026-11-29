@@ -162,6 +162,7 @@ export function startRelief(host: HTMLElement) {
   const recovery=document.createElement('button');recovery.textContent='↻ Refloat · R / L3';recovery.hidden=true;
   recovery.onclick=()=>refloat();el('op').querySelector('nav')!.prepend(recovery);
   const preferences = loadSaveData().settings;
+  const startLow = preferences.qualityPreset === 'Low' || (preferences.qualityPreset === 'Auto' && (matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 4) <= 4));
   const chapter = chapters[mission - 1];
   const radio = document.createElement('section');
   radio.id = 'storyRadio';
@@ -192,7 +193,7 @@ export function startRelief(host: HTMLElement) {
   let renderer: T.WebGLRenderer;
   let atmo: Atmosphere | undefined;
   try {
-    renderer = new T.WebGLRenderer({ antialias: true });
+    renderer = new T.WebGLRenderer({ antialias: !startLow });
   } catch {
     el('viewport').innerText = 'WebGL 2 is required. Enable hardware acceleration and reload.';
     el('exit').onclick = () => location.assign(location.pathname);
@@ -256,15 +257,19 @@ export function startRelief(host: HTMLElement) {
   finish(green, cladding);
   finish(orange, cladding);
   finish(metal, cladding);
-  const roadMaps = ['1k', '4k'].map((size) => {
+  const roadMaps = new Map<string,T.Texture>();
+  function roadTexture(size: string) {
+    const existing = roadMaps.get(size);
+    if (existing) return existing;
     const t = loader.load('/assets/road/asphalt_' + size + '.webp');
     t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.repeat.set(2, 44);
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    roadMaps.set(size,t);
     return t;
-  });
-  road.map = roadMaps[1];
+  }
+  road.map = roadTexture(startLow ? "1k" : "4k");
   road.normalMap = loader.load('/assets/road/asphalt_normal.jpg');
   road.normalMap.wrapS = road.normalMap.wrapT = T.RepeatWrapping;
   road.normalMap.repeat.set(2, 44);
@@ -1816,6 +1821,7 @@ export function startRelief(host: HTMLElement) {
   }
   let craneYaw=1.1, cranePitch=.42, craneDistance=14;
   const lock = () => {
+    if (touchMode) return;
     try {
       renderer.domElement.requestPointerLock()?.catch(() => {});
     } catch {}
@@ -3494,6 +3500,53 @@ export function startRelief(host: HTMLElement) {
     '<small>RIVER ATLAS OF BANGLADESH</small><h2>Pause</h2><p></p><button>▶　Resume</button><button id="pauseControls">Controls</button><button id="retryCheckpoint">Restart checkpoint</button><button id="atlasMenu">Main menu</button>';
   el('op').append(pauseCard);
   const keys = new Set<string>();
+  let touchMode = matchMedia('(pointer: coarse)').matches;
+  let sendingTouch = false;
+  const touchPanel = document.createElement('div');
+  touchPanel.className = 'expedition-touch';
+  el('op').append(touchPanel);
+  const touchToggle = document.createElement('button');
+  touchToggle.textContent = 'Touch';
+  el('op').querySelector('nav')!.prepend(touchToggle);
+  touchToggle.onclick = () => { touchMode = !touchMode; if(touchMode) pad.keyboard(); };
+  // Use the campaign's existing key bindings for held actions and simultaneous steering.
+  const pressed = new Map<number,string>();
+  function touchKey(type: string, code: string) {
+    sendingTouch = true;
+    try { window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true})); }
+    finally { sendingTouch = false; }
+  }
+  function release(id: number) {
+    const code = pressed.get(id);
+    pressed.delete(id);
+    if(code && !Array.from(pressed.values()).includes(code)) touchKey('keyup',code);
+  }
+  function clearTouch() { for(const id of Array.from(pressed.keys())) release(id); }
+  for(const group of [[['KeyA','◀'],['KeyD','▶'],['KeyZ','Slide L'],['KeyC','View']], [['KeyW','Forward'],['KeyS','Reverse'],['Space','Brake'],['KeyE','Interact'],['ShiftLeft','Descend'],['KeyQ','Leave']]]) {
+    const cluster = document.createElement('div'); touchPanel.append(cluster);
+    for(const [code,label] of group) {
+      const b = document.createElement('button'); b.dataset.code=code; b.textContent=label; cluster.append(b);
+      b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); pressed.set(e.pointerId,code); touchKey('keydown',code); };
+      b.onpointerup = b.onpointercancel = b.onlostpointercapture = e => release(e.pointerId);
+    }
+  }
+  window.addEventListener('keydown', e => { if(!sendingTouch && !e.repeat) { clearTouch(); touchMode=false; } });
+  window.addEventListener('pointerdown', e => { if(e.pointerType==='touch') touchMode=true; },true);
+  window.addEventListener('blur',clearTouch);
+  let finger: {id:number,x:number,y:number}|undefined;
+  const touchCanvas = renderer.domElement;
+  touchCanvas.style.touchAction='none';
+  touchCanvas.addEventListener('pointerdown', e => {
+    if(e.pointerType==='touch' && started && !paused && !done) { touchCanvas.setPointerCapture(e.pointerId); finger={id:e.pointerId,x:e.clientX,y:e.clientY}; }
+  });
+  touchCanvas.addEventListener('pointermove', e => {
+    if(!finger || finger.id!==e.pointerId || paused) return;
+    const dx=e.clientX-finger.x, dy=e.clientY-finger.y;
+    finger.x=e.clientX; finger.y=e.clientY;
+    if(cr.mode){ craneYaw-=dx*.005; cranePitch=T.MathUtils.clamp(cranePitch+dy*.004,.08,1.37); }
+    else { if(ctl==='foot') heading-=dx*.005; else yaw-=dx*.005; pitch=T.MathUtils.clamp(pitch+dy*.004,-.28,1.2); }
+  });
+  touchCanvas.addEventListener('lostpointercapture',()=>{finger=undefined;});
   const pause = () => {
     if (done || !started) return;
     paused = !paused;
@@ -3580,9 +3633,23 @@ export function startRelief(host: HTMLElement) {
       crane = stage === 4 && cr.mode,
       up = ctl === 'heli',
       walk = ctl === 'foot';
-    const state = [g, crane, ctl, started, done, paused].join('/');
+    const state = [touchMode, g, crane, ctl, started, done, paused].join('/');
     if (state === guideState) return;
     guideState = state;
+    const touch = touchMode && !g;
+    touchPanel.hidden = !touch || !started || done || paused;
+    el('op').classList.toggle('touch-playing', !touchPanel.hidden);
+    touchToggle.setAttribute('aria-pressed',String(touch));
+    if(touchPanel.hidden) clearTouch();
+    for(const b of touchPanel.querySelectorAll('button')) {
+      const code=b.dataset.code;
+      b.hidden=(code==='KeyZ'||code==='ShiftLeft') ? !up : code==='KeyC' ? !(crane||up) : code==='KeyQ' ? !crane : code==='Space' ? walk : false;
+      if(code==='KeyW') b.textContent=crane?'Hoist':'Forward';
+      if(code==='KeyS') b.textContent=crane?'Lower':walk||up?'Back':'Reverse';
+      if(code==='KeyC') b.textContent=up?'Slide R':'View';
+      if(code==='Space') b.textContent=up?'Climb':'Brake';
+      if(code==='KeyE') b.textContent=crane?'Hook':'Interact';
+    }
     const rows =
       !started || done
         ? g
@@ -3615,9 +3682,9 @@ export function startRelief(host: HTMLElement) {
     html(
       'keys',
       '<strong>' +
-        (g ? 'CONTROLLER' : 'KEYBOARD') +
+        (g ? 'CONTROLLER' : touch ? 'TOUCH' : 'KEYBOARD') +
         '</strong>' +
-        rows.map(([k, v]) => '<span><kbd>' + k + '</kbd>' + v + '</span>').join(''),
+        (touch ? [['Arrows','Steer or move trolley'],['Hold','Drive, hoist or interact'],['Swipe','Look around']] : rows).map(([k, v]) => '<span><kbd>' + k + '</kbd>' + v + '</span>').join(''),
     );
   }
   function pollPad(dt: number) {
@@ -3670,10 +3737,10 @@ export function startRelief(host: HTMLElement) {
   }
   window.onresize = resize;
   resize();
-  if (preferences.qualityPreset === 'Low' || (preferences.qualityPreset === 'Auto' && (navigator.hardwareConcurrency || 4) <= 4)) {
+  if (startLow) {
     low = true;
     renderer.shadowMap.enabled = false;
-    road.map = roadMaps[0];
+    road.map = roadTexture('1k');
     water.setQuality('Low');
     el('quality').innerText = 'Graphics: Low';
     resize();
@@ -3681,7 +3748,7 @@ export function startRelief(host: HTMLElement) {
   el('quality').onclick = () => {
     low = !low;
     renderer.shadowMap.enabled = !low;
-    road.map = roadMaps[low ? 0 : 1];
+    road.map = roadTexture(low ? '1k' : '4k');
     water.setQuality(low ? 'Low' : 'High');
     el('quality').innerText = 'Graphics: ' + (low ? 'Low' : 'High');
     resize();

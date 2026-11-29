@@ -52,3 +52,15 @@
 #op article:has([data-state="loading"]){border-left:5px solid #bd8d37}
 #op article progress{accent-color:#28725b}
 #op #pauseCard button:focus-visible,#op nav button:focus-visible,#op #end button:focus-visible{outline:3px solid #d8a23d;outline-offset:3px}
+
+/* Safe-area aware, two-handed controls. Gameplay remains visible between the clusters. */
+.expedition-touch{position:absolute;inset:auto max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:end;pointer-events:none;z-index:7}
+.expedition-touch[hidden],.expedition-touch button[hidden]{display:none}
+.expedition-touch>div{display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+#op .expedition-touch button{min-width:46px;min-height:44px;padding:4px 8px;border:1px solid #e1cf9b;border-radius:9px;background:#153c34e8;color:#fff4d9;font:bold 13px system-ui;pointer-events:auto;touch-action:none;user-select:none}
+#op .expedition-touch button:active{background:#976d28}
+#op.touch-playing aside{bottom:155px;transform:scale(.7);transform-origin:bottom left;pointer-events:none}
+#op.touch-playing article{bottom:155px;max-width:48vw}
+#op.touch-playing #storyRadio{bottom:100px;width:40vw;pointer-events:none}
+#op.touch-playing #speedo{bottom:4px;right:50%;transform:translateX(50%)}
+@media(max-width:800px){#op.touch-playing nav{max-width:49vw;flex-wrap:wrap}#op.touch-playing #topbar{max-width:48vw}}
