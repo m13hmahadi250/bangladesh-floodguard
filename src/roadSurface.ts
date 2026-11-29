@@ -10,7 +10,7 @@ import * as T from 'three';
 export function roadRise(z:number, level:number) {
   const t=(z-305)/195;
   if(t<=0 || t>=1) return 0;
-  return Math.sin(Math.PI*t)**2 * (2+level*.95) * (1+.58*Math.sin(t*Math.PI*(2+level*.45)));
+  return Math.sin(Math.PI*t)**2 * (.12+level*.026) * (.6+.4*Math.cos(t*Math.PI*(10+level)));
 }
 export function addMud(scene:T.Scene, roadX:(z:number)=>number, level:number, half:number) {
   const strips=[{z:360+level*9,length:105+level*4,offset:0}];

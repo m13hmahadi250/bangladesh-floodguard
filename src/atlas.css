@@ -116,3 +116,7 @@ html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.men
 .menu-touch .atlas-leaf button{min-height:44px}
 @media(max-width:520px){.atlas-leaf{width:86%;padding-inline:8%}.atlas-heading p{font-size:clamp(14px,4.5vw,22px)}}
 @media(max-height:500px){.atlas-leaf{gap:7px}.atlas-heading h1{max-width:300px}.atlas-leaf nav{padding-block:2px}.atlas-heading>svg{height:24px}}
+/* Allow two-thumb play while keeping radio dialogue available on small screens. */
+#op.touch-playing #storyRadio{pointer-events:auto;max-height:24dvh;overflow:auto;touch-action:pan-y}
+#op.touch-playing #storyRadio p{display:block;overflow:visible;line-height:1.35}
+#op:not(.touch-playing) #storyRadio p{line-height:1.48;text-wrap:pretty}

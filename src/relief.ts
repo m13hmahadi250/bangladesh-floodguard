@@ -172,11 +172,32 @@ export function startRelief(host: HTMLElement) {
   radio.innerHTML = '<small></small><p></p>';
   el('op').append(radio);
   let lastTransmission = '', riverEntryTime = -1;
+  let voiceEnabled=false;
+  const speech='speechSynthesis' in window ? window.speechSynthesis : undefined;
+  function speak(line:string){
+    const voice=speech?.getVoices().find(v=>v.lang.toLowerCase().startsWith('bn'));
+    if(!speech || !voice || !voiceEnabled || muted || paused) return;
+    speech.cancel();
+    const message=new SpeechSynthesisUtterance(line);
+    message.voice=voice; message.lang=voice.lang; speech.speak(message);
+  }
+  if(speech){
+    speech.getVoices();
+    const toggle=document.createElement('button'); toggle.textContent='Radio voice: Off';
+    el('op').querySelector('nav')!.append(toggle);
+    toggle.onclick=()=>{
+      voiceEnabled=!voiceEnabled && speech.getVoices().some(v=>v.lang.toLowerCase().startsWith('bn'));
+      toggle.textContent=voiceEnabled?'Radio voice: On':speech.getVoices().some(v=>v.lang.toLowerCase().startsWith('bn'))?'Radio voice: Off':'বাংলা voice unavailable';
+      if(voiceEnabled)speak(radio.lastElementChild?.textContent||'');else speech.cancel();
+    };
+    window.addEventListener('pagehide',()=>speech.cancel());
+  }
   // Reuse the subtitle nodes. Only new transmissions are announced to assistive technology.
   function transmit(speaker: string, line: string) {
     const key = speaker + line;
     if (lastTransmission === key) return;
     lastTransmission = key;
+    speak(line);
     radio.hidden = false;
     radio.firstElementChild!.textContent = '◉  রেডিও  /  ' + speaker;
     radio.lastElementChild!.textContent = line;
@@ -282,8 +303,7 @@ export function startRelief(host: HTMLElement) {
     const bounds = new T.Box3().setFromObject(asset.scene),
       size = bounds.getSize(new T.Vector3());
     for (const [x, z] of [
-      [88, -71],
-      [-155, -349],
+        [-155, -349],
       [257, -659],
       [508, -216.8],
     ]) {
@@ -1858,6 +1878,7 @@ export function startRelief(host: HTMLElement) {
   el('sound').textContent = muted ? 'Sound off' : 'Sound on';
   el('sound').onclick = () => {
     muted = !muted;
+    if(muted && voiceEnabled)speech?.cancel();
     if (!muted) audio?.resume();
     audio?.active(!muted && !paused);
     el('sound').textContent = muted ? 'Sound off' : 'Sound on';
@@ -3371,7 +3392,7 @@ export function startRelief(host: HTMLElement) {
     const fill = new T.MeshStandardMaterial({ color: 0x302f2a, roughness: 0.72 });
     const crack = new T.LineBasicMaterial({ color: 0x38362e });
     for (let i = 0; i < Math.min(7, mission + 1); i++) {
-      const z = 1905 - i * 4.6,
+      const z = 295 - i * 9.6,
         x = roadX(z) + 2.4 + Math.sin(i * 3) * 0.55;
       potholes.push({ x, z, hit: false });
       for (const [layer, mat] of [lip, fill].entries()) {
@@ -3391,10 +3412,10 @@ export function startRelief(host: HTMLElement) {
       ];
       scene.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), crack));
     }
-    signAt(1960, 'BROKEN EDGE  /  KEEP LEFT', 16.5, '#825221');
+    signAt(315, 'BROKEN EDGE  /  KEEP LEFT', 16.5, '#825221');
     if (level.bypass) {
       const pit = new T.MeshStandardMaterial({ color: 0x1a1a18, roughness: 1 });
-      if (!level.closedRoad) {
+      {
         for (let i = 0; i < 18; i++) {
           const z = BYP.min + 12 + (i * (BYP.max - BYP.min - 24)) / 17,
             x = roadX(z) + (((i * 37) % 7) - 3) * 0.95;
@@ -3404,11 +3425,8 @@ export function startRelief(host: HTMLElement) {
           m.position.set(x, 1.312, z);
           scene.add(m);
         }
-        signAt(BYP.max + 70, 'ROAD DAMAGED  250 m', 16.5, '#a5601a');
+        signAt(BYP.max + 70, 'ROUGH ROAD AHEAD', 16.5, '#a5601a');
         signAt(BYP.z1 + 40, 'BYPASS  →  smooth road', -16.5, '#17614f');
-      } else {
-        signAt(BYP.max + 70, 'ROAD CLOSED  /  storm damage', 16.5, '#a5201a');
-        signAt(BYP.z1 + 40, 'DETOUR  →  bypass', -16.5, '#17614f');
       }
     }
   }
@@ -3584,7 +3602,7 @@ export function startRelief(host: HTMLElement) {
   const pause = () => {
     if (done || !started) return;
     paused = !paused;
-    if (paused) pad.feedback.stop();
+    if (paused) {pad.feedback.stop(); if(voiceEnabled)speech?.cancel();}
     audio?.active(!muted && !paused);
     if (paused) document.exitPointerLock?.();
     keys.clear();
@@ -4162,7 +4180,9 @@ export function startRelief(host: HTMLElement) {
               ? .94
               : 1.4
             : BS.acc[fleetBoat] * boatPlaning(v0 / Math.max(max, 1), th);
-        speed = T.MathUtils.clamp(speed + th * a * h * ((boatMode||ferryMode)&&!opposing ? Math.max(.06,1-(v0/max)**2):1), -max * (land && trailerRig ? 0.22 : 0.36), max);
+        // Analog pedals settle at a proportional cruising speed. Bleed excess speed smoothly.
+        if(land && th>0 && speed>max*th) speed=T.MathUtils.damp(speed,max*th,1.15,h);
+        else speed = T.MathUtils.clamp(speed + th * a * h * ((boatMode||ferryMode)&&!opposing ? Math.max(.06,1-(v0/max)**2):1), -max * (land && trailerRig ? 0.22 : 0.36), max);
       }
     }
     const p = vehicle.position,
@@ -4223,7 +4243,7 @@ export function startRelief(host: HTMLElement) {
           } else x = T.MathUtils.clamp(x, GHAT_X - .65, GHAT_X + 1.05);
         }
         for (const other of traffic) {
-          if (Math.abs(x - other.g.position.x) > 2.15 || Math.abs(z - other.z) > other.length * 0.5 + 2.85)
+          if (!other.g.visible || Math.abs(x - other.g.position.x) > 2.15 || Math.abs(z - other.z) > other.length * 0.5 + 2.85)
             continue;
           const oldDist = Math.abs(p.z - other.z),
             newDist = Math.abs(z - other.z);
@@ -4243,8 +4263,7 @@ export function startRelief(host: HTMLElement) {
           let center = cs[0];
           for (const c of cs) if (Math.abs(c - x) < Math.abs(center - x)) center = c;
           // Storm washout is soft terrain. The signed bypass retains grip.
-          if(level.closedRoad && z < BYP.max && z > BYP.min && Math.abs(x-roadX(z)) < ROAD_HALF)
-            speed *= Math.exp(-1.4*h);
+          // The signed detour is optional. Visible potholes provide feedback on the main lane.
           const section=roadSection(Math.abs(x-center),ROAD_HALF);
           if(Math.abs(x-center)<DRIVE_HALF && z>38 && !section.mud){
             lastSafeX=center;lastSafeZ=z;
@@ -4419,8 +4438,8 @@ export function startRelief(host: HTMLElement) {
         if (!q.hit && Math.hypot(p.x - q.x, p.z - q.z) < 1.5 && Math.abs(speed) > 3.5) {
           q.hit = true;
           const v = Math.abs(speed);
-          bump(Math.min(0.28, (v - 3.5) / 80));
-          S.cargo = Math.max(0, S.cargo - Math.round(v * 0.9));
+          bump(Math.min(.72, .12 + (v - 3.5) / 37));
+          S.cargo = Math.max(0, S.cargo - Math.round(v * .22));
           S.comfort = Math.max(0, S.comfort - v * 0.6);
           S.stats.potholes++;
           shake = Math.min(0.35, 0.06 + v * 0.015);
@@ -5074,7 +5093,7 @@ export function startRelief(host: HTMLElement) {
       let speaker = 'ঘাট কন্ট্রোল', line: string;
       if (stage === 0) {
         speaker = chapter.speaker;
-        line = depotMessages[t.label] || chapter.call;
+        line = level.closedRoad && z>BYP.min && z<BYP.z1+45 ? 'ঝড়ে মূল রাস্তার পিচ ভেঙেছে। সামনে গতি কমান। পাশের পথ ধরে গেলে চিকিৎসার সরঞ্জাম কম ধাক্কা খাবে।' : depotMessages[t.label] || chapter.call;
       } else if (stage === 1) {
         line = inspection < inspections.length
           ? 'ঘাট ছাড়ার আগে ' + inspections[inspection].label + ' থেকে ছাড়পত্র নিন। বোঝাই ট্রাক ওপারে পৌঁছানো দরকার।'
@@ -5169,11 +5188,8 @@ export function startRelief(host: HTMLElement) {
     }
     marker.position.set(t.x, stage <= 1 ? 1.4 : stage === 3 || stage === 4 ? 1.3 : 0.22, t.z);
     marker.visible = !!t.label && !(stage === 4 && cr.mode);
-    if (stage === 4 && cr.mode) {
-      marker.visible = true;
-      marker.position.y = 0.78;
-    }
-    beam.visible = !(stage === 4 && cr.mode);
+    if(stage===3 || stage===4 || (stage===0 && transfers.length)) marker.visible=false;
+    beam.visible = stage === 2 || stage === 5;
     aimBeacon(t);
     beamMat.opacity = 0.22 + 0.08 * Math.sin(clock * 3);
     {
@@ -5289,7 +5305,8 @@ export function startRelief(host: HTMLElement) {
         // Rolling texture starts above 15 km/h. Pressing the accelerator at rest produces no buzz.
         const rolling = T.MathUtils.smoothstep(Math.abs(speed), 15 / 3.6, 22);
         bass = rolling * 0.025;
-        texture = rolling * (stage <= 1 && muddy(x, z) ? 0.08 : 0.035) * (0.72 + 0.28 * Math.sin(clock * 27));
+        const ruts = stage<=1 && muddy(x,z);
+        texture = ruts ? T.MathUtils.smoothstep(Math.abs(speed),.6,13)*(.32+.26*Math.sin(z*.87)**2) : rolling*.035;
       } else if (boatMode || ctl === 'ferry' || ctl === 'ship') {
         const wave = Math.abs(sampleWaterHeight(x, z, clock) - sampleWaterHeight(x, z, clock - 0.1)) * 12;
         bass = moving * (0.08 + 0.33 * wave);
@@ -5365,7 +5382,7 @@ export function startRelief(host: HTMLElement) {
     if (level.bypass && stage <= 1 && z > BYP.min - 120 && z < BYP.max + 250 && !level.closedRoad)
       msg = 'Damaged road ahead (potholes). The bypass is smoother but longer. ' + msg;
     if (level.closedRoad && stage <= 1 && z > BYP.min - 60 && z < BYP.z1 + 120)
-      msg = 'Main road closed: follow the detour. ' + msg;
+      msg = 'Broken pavement ahead. Use the smoother detour or cross slowly. ' + msg;
     txt(
       'task',
       pad.active
