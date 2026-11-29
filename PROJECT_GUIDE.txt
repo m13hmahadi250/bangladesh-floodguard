@@ -1,0 +1,219 @@
+v18 — src/relief.ts filters marine throttle, models sand contact and searches for nearby clear water on R/L3. src/graphics/humanFigure.ts builds the continuous draped garments.
+
+v17 · দুই ঘাট ও মালবাহী জাহাজ
+ট্রাকের শুরু থেকে ফেরিঘাট পর্যন্ত প্রায় ৪.৮–৫.৪ কিমি। কাদা ও ক্ষতিগ্রস্ত পথে গতি কমান। পশ্চিম ঘাটে ট্রাক নিয়ে ফেরিতে উঠে পূর্ব ঘাটের বয়া অনুসরণ করুন। এটি প্রায় ৭২০ মিটার পারাপার। মিশন ৫-এ ক্রেনের কাজ শেষে বড় জাহাজে ৭১২ মিটার গভীর চ্যানেল ধরে নোঙরস্থলে যান। এই দুই জলযাত্রা আলাদা। সময় নির্ভর করে গতি, বাঁক ও থামার ওপর।
+src/world/atlasRiver.ts — cargoChannel defines the deep-water sailing line.
+src/relief.ts — shared west-bank origin, ramp, parking bounds, gate detection and crane eye positions.
+src/graphics/portVessels.ts — ferry bridge, stairs and deck fittings.
+src/graphics/ship.ts — section-built hull, deck, gunwales and bridge.
+src/roadSurface.ts — visible rut patches and their grip footprint.
+tests/vessel_passage.ts — samples the channel across the ship beam and checks cargo slots.
+
+================================================================================================================================
+  BANGLADESH FLOOD RESCUE CONVOY · v16  —  PROJECT GUIDE  (প্রজেক্ট গাইড)
+  এই ফাইলটি শুধুই ডকুমেন্টেশন। গেম চালাতে এর কোনো দরকার নেই। (This file is documentation only; the game does not read it.)
+  উদ্দেশ্য: টিমের কেউ জিজ্ঞেস করলে যেন বলতে পারো — "এটা কোন ফাইলে আছে, কীভাবে কাজ করে, কীভাবে বদলাব।"
+================================================================================================================================
+
+--------------------------------------------------------------------------------------------------------------------------------
+v16 · বন্দর ও নদীতীর
+• src/graphics/portVessels.ts — ফেরির র‍্যাম্পের টাওয়ার, তার, টায়ার ও বাংলা নামফলক। দুইটি বাঁধা লঞ্চের hull তৈরি হয় আড়াআড়ি cross-section যুক্ত করে। জানালা ও রেলিং material অনুযায়ী batch করা।
+• src/world/shoreHandling.ts — রাস্তার মাটি থেকে ঢালে নামার উচ্চতা, পানির সীমা, ভেজা ঘাটের সংস্পর্শের দিক ও বোঝাভিত্তিক ক্রেনের গতি।
+• src/relief.ts → collectDepot / animateLoading — রাস্তার দুই পাশ একই গুদামের stock ব্যবহার করে। একবার মাল নিলে উভয় পাশ থেকে সেটি সরে যায়।
+• src/relief.ts → step / placeTruck — সড়ক ছেড়ে পানিতে পড়লে কিছুক্ষণ পর ট্রাক ও ট্রেইলার নিরাপদ স্থানে একসঙ্গে ফেরে। cargo ও mission stage থাকে।
+• src/relief.ts → craneTick / frame — খালি হুক দ্রুত চলে। মাউস ও gamepad-এর ডান stick দিয়ে ঝুলন্ত বোঝার চারপাশ দেখা যায়। মিশন ৪ ও ৬-এ তিনটি উদ্ধারস্থান।
+• src/audio/vehicleVoices.ts — ট্রাকের গিয়ার, ফেরির নিচু ডিজেল ও বোটের তুলনায় উঁচু স্বর আলাদাভাবে mix করা হয়।
+• tests/shore_handling.ts — ছয় প্রস্থের রাস্তা, ঘাটের ফেন্ডারে contact, থামার জায়গা ও হুকের গতির পরীক্ষা।
+• vercel.json — Vite build থেকে dist প্রকাশের সেটিং। README.md-তে deployment-এর ধাপ আছে।
+নকশার রেফারেন্স (মডেলগুলো কোড দিয়ে তৈরি):
+https://commons.wikimedia.org/wiki/File:Hasnehana_-_Utility_Type-1_Ferry_-_River_Padma_-_Paturia-Daulatdia_-_2015-06-01_2811.JPG
+https://commons.wikimedia.org/wiki/File:Passenger_Launch,_Sadarghat,_Dhaka,_Bangladesh.jpg
+
+v15 · River Atlas — মানচিত্র থেকে নদীপথ
+• src/world/atlasRiver.ts — নদীর বাঁক ও অর্ধপ্রস্থ মিটারে রাখা। riverRoute() শাখা-সংযোগ ধরে পথ খোঁজে।
+  riverLand() নদীর তলা এবং দুই পাড়ের উচ্চতা দেয়। পুরোনো বোট-সেভ নতুন পাড়ে আটকে থাকলে safeWaterPoint() কাছের চ্যানেলে ফেরায়।
+• src/graphics/atlasLandscape.ts — একই উচ্চতা ব্যবহার করে 3D পাড়, ভেজা মাটি ও চর তৈরি হয়। নারকেল, কলা ও আমগাছ মাটির উচ্চতায় বসে।
+• src/graphics/atlasChart.ts — ব্রিফিংয়ে পুরো অভিযান, চলন্ত বোটের মিনিম্যাপে বর্তমান গন্তব্য দেখায়। ঘাট বদলালে জলপথ নতুন করে আঁকা হয়।
+• src/atlas.css — শুরুর কাগজের পাতা, objective, বাংলা radio caption, পজ ও কন্ট্রোল প্যানেলের নকশা।
+• src/components/GameMenus.tsx — Start expedition / Continue, Missions এবং Settings। src/main.tsx — লোডিং পর্দা।
+• public/assets/atlas/delta.webp — মেনুর জন্য তৈরি নদীবিধৌত বাংলার দৃষ্টান্তমূলক দৃশ্য। paper.webp — কাগজের texture।
+• tests/atlas_routes.ts — ছয়টি অভিযানে প্রতি দুই মিটার অন্তর বোটের মাঝখান ও দুই পাশের পানির গভীরতা পরীক্ষা।
+• src/relief.ts — ঘাটে পৌঁছে বোট ধীর করুন, E অথবা gamepad A ধরে যাত্রী তুলুন বা নামান। লাল ভাঙা রেখা জলপথ নির্দেশ করে।
+
+v14 · স্ক্রিনশটে দেখা সমস্যাগুলোর কোড কোথায়?
+• src/graphics/humanFigure.ts → poseHuman()। দাঁড়ালে পায়ের তলা origin-এর কাছে থাকে। বসলে origin হয় বেঞ্চের ওপর।
+  একই parent সরানোর ফলে কোমর, বুক, ঘাড় ও কাঁধের দূরত্ব ঠিক থাকে। LatheGeometry-র profile নিচ থেকে ওপরে সাজালে হাত-পায়ের বাইরের পৃষ্ঠ ক্যামেরার দিকে দেখা যায়।
+• src/graphics/proceduralAssets.ts → setVillagerPostureAndVest() নতুন ভঙ্গি বসায়। চালকের দুই কনুই বাঁকানো থাকে।
+  createRescueBoatMesh() বেঞ্চ ও স্টিয়ারিং কনসোল বসায়। createSchoolShelterMesh() বারান্দা, সিঁড়ি, দ্বিভাষিক সাইন ও যাত্রী দাঁড়ানোর স্থান বানায়।
+• src/graphics/ghat.ts → ঘাটের মানুষের হাঁটার সময় বিপরীত হাত ও পা একসঙ্গে দোলে।
+• src/graphics/shoals.ts → buildShoals() চরের শুকনো অংশে গাছ বসায়। src/graphics/riverArt.ts → tropicalGrove() নারকেলের ফ্রন্ড,
+  চওড়া কলাপাতা ও আমগাছের ডাল বানায়। InstancedMesh ব্যবহারে একই জ্যামিতি আলাদা অবস্থানে আঁকা যায়।
+• src/relief.ts → ক্যাম্পেইনের স্কুল, জেটি ও শুকনো বারান্দা। বোটের গন্তব্য পানিতে, যাত্রীর গন্তব্য বারান্দায়।
+  shelter() যাত্রীর ID দিয়ে স্থান ঠিক করে। restoreFrom() সেভ খুললে ওই স্থান অথবা সংশ্লিষ্ট ক্লিনিকে যাত্রীকে ফেরায়।
+  লেভেল ৬-এর প্লাবিত স্কুলের ছাদে আটকে থাকা মানুষকে হেলিকপ্টারে নিতে হয়। শাপলা বিদ্যালয় হলো বোটের নিরাপদ আশ্রয়কেন্দ্র।
+• tests/rescue_scene.ts → চার পোশাকে বসা/দাঁড়ানো, হাত-পায়ের surface normals, গাছের জ্যামিতি ও বারান্দার অবস্থান পরীক্ষা।
+• docs/captures/ এর ছবিগুলি আগের সংস্করণের রেফারেন্স। গেমের বর্তমান দৃশ্য দেখতে START-GAME.bat চালান।
+
+০. এক নজরে (Big picture)
+--------------------------------------------------------------------------------------------------------------------------------
+* গেমটি একটা 3D web game: TypeScript + three.js (WebGL) + React (শুধু মেনু)। Vite দিয়ে build হয়, localhost-এ চলে।
+* দুটি "জগত" আছে:
+    (১) ছয় লেভেলের Convoy গেম  →  src/relief.ts  (এটাই আসল গেম; URL: ?campaign=1..6#relief)
+    (২) পুরোনো Village নদী-দৃশ্য  →  src/graphics/sceneManager.ts + React HUD  (এখন মূলত মেনুর ব্যাকগ্রাউন্ড ও পুরোনো মিশন; URL: /)
+* Mission flow (প্রতি লেভেলে একই ধাপ): ডিপো থেকে মাল তোলা → ট্রাক চালিয়ে ফেরির র‍্যাম্পে ওঠা → ফেরি চালিয়ে নদী পার →
+  ফেরি থেকে নেমে CRANE BAY-তে পার্ক → ক্রেন চালিয়ে বোট নামানো → বোটে উদ্ধার (লেভেল ৫: আগে জাহাজ, লেভেল ৬: আগে হেলিকপ্টার)।
+* সব গাড়ির physics fixed 120 Hz step-এ চলে (step() ফাংশন), তাই ৩০ বা ৬০ FPS-এ একই ফল।
+
+কীভাবে চালাবে:  START-GAME.bat (Windows)  বা  `node serve.mjs`  → http://127.0.0.1:3000
+কীভাবে নতুন করে build করবে:  `npm ci`  তারপর  `npm run build`  (ফলাফল dist/ ফোল্ডারে)।
+ডেভ মোড:  `npm run dev`  (hot reload)।   টেস্ট/ডিবাগ হুক:  URL-এ ?debug যোগ করলে window.__flood পাওয়া যায়।
+
+--------------------------------------------------------------------------------------------------------------------------------
+১. রুট ফোল্ডারের ফাইলগুলো (Root files)
+--------------------------------------------------------------------------------------------------------------------------------
+README.md            সংক্ষিপ্ত বাংলা README: কীভাবে চালাবে, কন্ট্রোল, ছয় লেভেল, কী টেস্ট হয়েছে, সীমাবদ্ধতা।
+PROJECT_GUIDE.txt    এই ফাইল (সব ফাইলের কাজ)।
+START-GAME.bat       Windows launcher: Node.js থাকলে `node serve.mjs --open`, না থাকলে Python http.server দিয়ে dist/ চালায়।
+serve.mjs            ছোট Node web server: dist/ ফোল্ডার 127.0.0.1:3000-এ serve করে (module, asset, gamepad-এর জন্য localhost দরকার)।
+index.html           Vite-এর HTML entry; ভেতরে <div id="root"> এবং src/main.tsx লোড হয়।
+package.json         dependencies (react, react-dom, three, lucide-react, vite, typescript) এবং scripts (dev, build)।
+package-lock.json    exact version lock — `npm ci` এটা দেখে install করে।
+tsconfig.json        TypeScript সেটিং (strict type check)। `npx tsc --noEmit` দিয়ে ভুল ধরা যায়।
+vite.config.ts       Vite সেটিং: React + Tailwind plugin চালু করে, এবং build-এর শেষে src/assets ফোল্ডারের ফাইল dist/-এ কপি করে।
+dist/                `npm run build` এর ফল। ব্রাউজার এই ফোল্ডার থেকেই গেম চালায়। (হাতে edit করবে না।)
+node_modules/        npm packages (ZIP-এ দেওয়া হয় না; `npm ci` দিয়ে আবার হয়)।
+
+--------------------------------------------------------------------------------------------------------------------------------
+২. licenses/  — থার্ড-পার্টি লাইসেন্স ও credit
+--------------------------------------------------------------------------------------------------------------------------------
+Asphalt.txt          রাস্তার asphalt texture: Poly Haven, CC0।
+Dock-Lantern.md      ঘাটের লণ্ঠন 3D মডেল: Microsoft/sbtron, CC0 (Khronos glTF Sample Assets)।
+three.txt, react.txt, react-dom.txt, scheduler.txt, lucide-react.txt    লাইব্রেরির MIT লাইসেন্স।
+(নতুন asset যোগ করলে এখানে লাইসেন্স + public/assets/asset-manifest.json-এ source URL ও creator লিখবে।)
+
+--------------------------------------------------------------------------------------------------------------------------------
+৩. public/assets/  — গেমের ফাইল-asset (texture, model, audio). Build-এর সময় dist/assets/-এ কপি হয়
+--------------------------------------------------------------------------------------------------------------------------------
+asset-manifest.json  প্রতিটি asset-এর source URL, creator, license, কোথায় ব্যবহার — সব তালিকা।
+audio/ghat.ogg, rescue_chime.wav, river_lap_loop.wav     ঘাটের আওয়াজ, সফল হওয়ার chime, পানির ছলাৎ লুপ।
+environment/kloppenheim_06_puresky_1k.hdr                আকাশ-পরিবেশের HDR (পানি ও ধাতুর reflection)।
+models/dock-lantern.glb                                  ঘাটের লণ্ঠন (glTF)।
+models/fern_02/, models/shrub_02/                        ফার্ন ও ঝোপের glTF মডেল + তাদের texture (diffuse, normal, roughness/AO)।
+river/*.webp         ছোট কাপড়/পাতার texture: check (চেক লুঙ্গি), cotton, jamdani (শাড়ি), mango-canopy, rescue-enamel (বোটের রঙ)।
+road/asphalt_1k.webp, asphalt_4k.webp, asphalt_normal.jpg    রাস্তার diffuse (কম/বেশি detail) ও normal map।
+textures/*_diff_1k.jpg (রঙ), *_nor_gl_1k.jpg (খাঁজ/normal), *_rough_1k.jpg (চকচকে ভাব):
+   bamboo_wall (বাঁশের বেড়া), bark_brown_02 (গাছের ছাল), clay_plaster (মাটির প্লাস্টার),
+   concrete_floor_worn_001 (ঘাট/অ্যাপ্রন/রাস্তা), corrugated_iron_02 (টিনের চাল), wood_planks (কাঠের তক্তা)।
+   waternormals.jpg = পানির ঢেউয়ের normal map।
+   → "টেক্সচার কোথায় রাখা আছে?"  উত্তর: public/assets/textures/ (এবং road/, river/)। কোডে এগুলো লোড করে src/graphics/assetPipeline.ts।
+
+--------------------------------------------------------------------------------------------------------------------------------
+৪. src/  — সোর্স কোড (প্রতিটি ফাইলের কাজ)
+--------------------------------------------------------------------------------------------------------------------------------
+[ এন্ট্রি ও মেনু ]
+main.tsx             Browser entry। URL hash #relief হলে relief.ts (Convoy গেম) চালু; নইলে React App (মেনু + village scene)।
+App.tsx              React screen-ফ্লো (মেইন মেনু → গেম), saved score, user preference। Village scene mount করে।
+components/GameMenus.tsx   সব মেনু: Start Rescue, Mission Select, Settings, Credits, Pause। v13: লেভেলের নাম/তারা/আনলক এখানে দেখায়।
+components/HUD.tsx   Village (পুরোনো) মোডের HUD। Convoy গেমের HUD relief.ts-এর ভেতরেই DOM দিয়ে বানানো।
+components/Minimap.tsx     Village scene-এর মিনিম্যাপ। (Convoy-এর মিনিম্যাপ relief.ts-এর map() ফাংশন।)
+components/GraphicsLab.tsx শিক্ষণ/ডিবাগ প্যানেল: wireframe, axes, collider দেখানো।
+index.css            সব CSS: মেনু, HUD (FLOODGUARD উপরের বার, গতি-গেজ, minimap বক্স, crane panel, reverse-camera ফ্রেম)।
+
+[ গেমের মূল ]
+relief.ts            ★ আসল গেম (≈৫৪০০ লাইন)। 3D দুনিয়া বানানো, সব গাড়ির physics (step()), মিশন state machine (stage 0..6),
+                     ক্রেন, উদ্দেশ্য-তালিকা, HUD, minimap, সেভ/রিজিউম, debug hook। ফাইলের একদম ওপরের কমেন্টে সেকশন-মানচিত্র আছে।
+levels.ts            ছয় লেভেলের ডেটা: নাম, বাংলা নাম, ডিপো, কার্গো, চ্যানেল গেটের সংখ্যা, বাইপাস/বন্ধ রাস্তা, briefing টেক্সট, তারার লক্ষ্য।
+                     → নতুন লেভেল বা মাল বদলাতে এখানে হাত দাও।
+story.ts             `chapters` তালিকা: প্রতিটি অধ্যায়ের শিরোনাম, বক্তা (যেমন শিউলি · কদমতলী) ও বাংলা রেডিও-বার্তা; relief.ts HUD-এর নিচে দেখায়।
+dispatchGear.ts      অধ্যায়-ভিত্তিক equipment case (rounded খোল + strap + canvas লেবেল) বানায়; relief.ts ও sceneManager.ts ব্যবহার করে।
+
+[ physics ও গণিত — পরীক্ষাযোগ্য, three.js ছাড়া ]
+heliSim.ts           হেলিকপ্টার ফ্লাইট-মডেল (rotor rpm, উঠা/নামা, hover assist, v13: gust, translational lift, ground effect, weathervane)।
+trailerSim.ts        ট্রেলারের কোণ/axle গণিত (hitch, jack-knife সীমা, footprint)। বর্তমান v12 লেভেলে ট্রেলার ব্যবহার হয় না; কোড প্রস্তুত আছে।
+geometry2d.ts        2D ঘূর্ণিত বাক্স (OBB) ও SAT সংঘর্ষ-পরীক্ষা: পার্কিং, ক্রেন clearance, ডক বাধা।
+roadSurface.ts       রাস্তার কাদা-অংশ (মাটির grip কম) তৈরি ও "কাদার ওপর আছি কি?" পরীক্ষা।
+
+[ 3D মডেল ও গ্রাফিক্স — src/graphics/ ]
+graphics/proceduralAssets.ts   গ্রাম বানানোর সব procedural 3D: টিনের বাড়ি, বোট (open/canopy/RIB), গাছ, মেঘ, উপকরণ। মানুষ বানানোর
+                     createVillagerCharacterMesh() এখানে — v13-এ এটা humanFigure.ts-কে ডাকে (পুরোনো খেলনা-মানুষ Legacy নামে রাখা আছে)।
+graphics/humanFigure.ts  ★ v13: বাস্তব অনুপাতের মানুষ — মাথা, নাক, চোখ, কান, চুল, হাতের আঙুল, ভাঁজওয়ালা শাড়ি/লুঙ্গি/কুর্তা, লাইফজ্যাকেট।
+                     leftArmPivot/rightArmPivot, upperBody, lowerBody, standingLegs/seatedLegs নামগুলো ধরে রাখে (animation এগুলোর ওপর নির্ভর করে)।
+graphics/vehicles.ts   ট্রাক মডেল (কেবিন, চাকা, গ্রিল, headlight, brake light, ফ্ল্যাটবেড, suspension) ও ট্রেলার মডেল।
+                     → "গাড়িটা কোথায়?"  উত্তর: এখানে createTruck()।
+graphics/cargo.ts      ক্রেনে তোলার জিনিস: ক্রেট, কিট, স্ট্রেচার, জেনারেটর/ফুয়েল/বস্তা প্যালেট (মাপ, ওজন, lifting eye সহ)।
+graphics/helicopter.ts হেলিকপ্টারের মডেল: ফিউজিলাজ, ৪-ব্লেড rotor + blur disc, tail rotor, চাকা, winch arm, হুক ও কেবল।
+graphics/ship.ts       কার্গো জাহাজ: hull, ব্রিজ, ফানেল, ৩টি প্যালেট স্লট, বোট-cradle।
+graphics/shoals.ts     ★ v13: নদীর চর (বাড়ির পাশে বালুচর) ও দ্বীপ; দৃশ্য + অগভীরে আটকানো/দ্বীপে ধাক্কার ডেটা।
+graphics/floodplain.ts নদীর পাড় ও বন্যা-প্লাবিত জমি (bankHeight, bankOutlines)।
+graphics/ghat.ts       ঘাটের পরিবেশ: যাত্রী, বাজার, পথচারী, রাস্তার যানবাহন (update loop সহ)।
+graphics/riverArt.ts   নৌকার lofted hull জ্যামিতি ও গাছ/লতার batching (কম draw call)।
+graphics/atmosphere.ts আকাশ, আলো, fog, দিন/সন্ধ্যা (blue-hour) look — L বোতামে বদলায়।
+graphics/waterAndEffects.ts  পানির shader (ঢেউ, ফেনা, প্রতিফলন) ও boat wake particle; sampleWaterHeight()।
+graphics/assetPipeline.ts    local glTF/texture/HDR/audio লোড, progress দেখানো, PBR material বানানো।
+graphics/sceneManager.ts     পুরোনো Village scene-এর পরিচালক (input, boat physics, NPC, camera সংযোগ)।
+
+[ শব্দ ]
+expeditionSound.ts   Convoy গেমের Web Audio: ট্রাক diesel (RPM/load/gear), ফেরির ভারী ইঞ্জিন, outboard, ক্রেন winch, rotor, ধাক্কা, chime।
+audio/vehicleVoices.ts   গাড়ি-ভেদে ইঞ্জিনের রেসিপি (cylinder pulse, pitch)।
+audio/soundEngine.ts     Village scene-এর procedural শব্দ।
+
+[ ইনপুট ]
+controller.ts        Gamepad axis/button → throttle/steer/action (keyboard-এর পাশাপাশি)।
+haptics.ts           Controller vibration (ধাক্কা, কাদা, ইঞ্জিন)।
+
+[ পুরোনো Village scene (simulation/, world/, storage/, types/) ]
+simulation/boatController.ts   Village বোটের dynamics ও collision।
+simulation/cameraController.ts Village scene-এর ক্যামেরা (বোট অনুসরণ, মসৃণ)।
+simulation/npcSystem.ts        গ্রামবাসী: অপেক্ষা → ওঠা → নামানো।
+world/mapData.ts      Village scenery-র অবস্থান ও spatial lookup।
+world/missions.ts     Village (পুরোনো) মিশনের তালিকা; v13-এ নাম/উপশিরোনাম ছয় লেভেলের সাথে মিলিয়ে বদলানো আছে।
+world/fleet.ts        বোটের গুণাবলী (গতি, acceleration, ঘোরা, draft) — Convoy গেমেও ব্যবহার হয় (BS)।
+storage/saveSystem.ts localStorage-এ save (bfr_save_v1) যাচাই ও লোড। Convoy-এর checkpoint-এর key: flood_v5_ckpt_l1..6।
+types/game.ts         শেয়ার্ড TypeScript টাইপ (মিশন, ইনপুট, HUD snapshot, save)।
+
+--------------------------------------------------------------------------------------------------------------------------------
+৫. tests/  — স্বয়ংক্রিয় পরীক্ষা (গেম চালাতে লাগে না)
+--------------------------------------------------------------------------------------------------------------------------------
+*.py  (Playwright + Chromium; আগে `node serve.mjs` চালু রাখো, URL-এ ?debug ব্যবহার করে):
+  dock_drive.py          ফেরি থেকে নেমে ক্রেন-বে-তে পার্ক।        crane_level1.py   ক্রেনের পুরো ক্রম (বাঁধন→হুক→উত্তোলন→জল)।
+  levels_pipeline.py N   লেভেল N-এ ক্রেন-লোডিং + উদ্দেশ্য-ক্রম।    saves.py          v4 save migration, অবৈধ save বাতিল, resume।
+  helicopter.py          হেলিকপ্টারের পুরো ক্রম।                    helipad_delivery.py  লেভেল ৬-এ কিট হেলিপ্যাডে।
+  ship.py                লেভেল ৫: জাহাজ, trim, চ্যানেল, নোঙর।        trailer.py        (পুরোনো, ট্রেলার-লেভেল ছাড়া এখন অপ্রযোজ্য)
+  road_follow.py         v13: লেভেল ১/৩/৬-এ রাস্তা ধরে closed-loop চালানো (রাস্তার মাঝ থেকে সর্বোচ্চ বিচ্যুতি মাপে)।
+  debug_state_probe.py   ?debug হুক __flood.get() কী কী তথ্য দেয় দেখায়।
+  capture_compare.py     before/after screenshot।
+*.ts  (esbuild দিয়ে node-এ চলে):  heli_flight_model.ts (৩০/৬০/১২০ FPS তুলনা), trailer_kinematics.ts, reverse_controller.ts, crane_clearance.ts।
+
+--------------------------------------------------------------------------------------------------------------------------------
+৬. docs/captures/  — স্ক্রিনশট (README ও রিপোর্টের জন্য)
+--------------------------------------------------------------------------------------------------------------------------------
+before_*/after_* তুলনা, এবং ট্রেলার পার্কিং, ফেরির ডেক, ক্রেনে ঝুলন্ত বোট, সন্ধ্যার উদ্ধার, হেলিকপ্টার, জাহাজের ছবি।
+
+--------------------------------------------------------------------------------------------------------------------------------
+৭. ভাই জিজ্ঞেস করলে — "কোথায় কী বদলাব?" (FAQ)
+--------------------------------------------------------------------------------------------------------------------------------
+প্র: গাড়ির (ট্রাকের) মডেল কোথায়?         উ: src/graphics/vehicles.ts → createTruck(); relief.ts-এ ট্রাকের option (flatbed/carrier/heavy) বানানো হয়।
+প্র: বোটের মডেল কোথায়?                    উ: src/graphics/proceduralAssets.ts → createRescueBoatMesh(); গতি/ড্রাফট: src/world/fleet.ts।
+প্র: মানুষের চরিত্র কোথায়?                 উ: src/graphics/humanFigure.ts (নতুন); সবাই createVillagerCharacterMesh() দিয়ে আসে। player ও boat driver একই ফাংশনে।
+প্র: রাস্তা কোথায় বানানো? কীভাবে বদলাব?   উ: relief.ts-এর ওপরে ROAD_STYLES টেবিল। প্রতি লেভেলের half (অর্ধ-প্রস্থ), curves (বাঁক), tint (রঙ),
+                                            rough (ভেজা/শুকনো), shoulder (পাশের মাটি), marks (দাগ), poles/lamps। সংখ্যা বদলালে রাস্তা বদলে যায়।
+প্র: নদীর চর/দ্বীপ কোথায়?                  উ: src/graphics/shoals.ts (কোথায় বসবে, আকার, গভীরতা); সংঘর্ষ/আটকানো: relief.ts → step() এর "chars and islands" অংশ।
+প্র: টেক্সচার কোথায়?                       উ: public/assets/textures/, road/, river/; লোডার: src/graphics/assetPipeline.ts।
+প্র: গাড়ি চালানোর physics কোথায়?           উ: relief.ts → step() (ট্রাকের friction circle, বোটের planing/drag/স্রোত, ফেরি/জাহাজের inertia)।
+প্র: হেলিকপ্টারের physics?                  উ: src/heliSim.ts (stepHeli) — relief.ts-এর heliStep() এটা ডাকে।
+প্র: ক্রেন কীভাবে কাজ করে?                  উ: relief.ts → craneTick() (hoist/trolley/দোল/clearance), craneNeeds() (কী বাকি), supportFor() (কোথায় নামানো যায়)।
+প্র: নতুন লেভেল/মাল?                        উ: levels.ts-এ রেকর্ড যোগ; relief.ts-এর `objs` switch (objective list) ও stowSlot()-এ মাল বসানোর জায়গা।
+প্র: সেভ কোথায় হয়?                         উ: ব্রাউজার localStorage — flood_v5_ckpt_l<N> (checkpoint), flood_v5_progress (তারা/সময়), bfr_save_v1 (আনলক)।
+প্র: ডিবাগে এক ধাপ থেকে অন্য ধাপে লাফ?       উ: URL-এ ?debug যোগ → console-এ __flood.goto(4) ইত্যাদি (relief.ts-এর শেষে হুক তালিকা)।
+
+--------------------------------------------------------------------------------------------------------------------------------
+৮. v13-এ কী কী বদলেছে (What changed from v12)
+--------------------------------------------------------------------------------------------------------------------------------
+১) রাস্তা: লেভেল-ভেদে ছয় ধরনের রাস্তা (গ্রামের মাটি-ইটের সরু রাস্তা, জেলা রাস্তা, পাহাড়ি-প্যাঁচানো, চওড়া হালিং রোড, মিডিয়ানওয়ালা হাইওয়ে,
+   ঝড়ে ভেজা ডাইভার্শন)। প্রস্থ ৯–১৮ মিটার অর্ধ-প্রস্থ; আলাদা বাঁক, রঙ, ভেজা ভাব, দাগ, বিদ্যুতের খুঁটি, রাস্তার বাতি।
+২) চরিত্র: নতুন বাস্তব-অনুপাতের মানুষ (humanFigure.ts) — শাড়ির ভাঁজ, মুখ, হাত-আঙুল, চুল/টুপি/দাড়ি, লাইফজ্যাকেট; বসা/দাঁড়ানো/হাত নাড়া।
+৩) নদীর চর: প্রতিটি বাড়ির পাশে বালুচর ও নদীর মাঝে ঘাসের দ্বীপ — অগভীর হলে ভারী বোট আটকায়, দ্বীপে ধাক্কা লাগে; মিনিম্যাপে দেখায়।
+৪) Physics: ট্রাকে friction circle (গতি বেশি/ভেজা/কাদায় understeer, বাঁকে গতি কমে); বোটে planing-hump acceleration ও কম গতিতে thrust-steering;
+   হেলিকপ্টারে gust, translational lift, ground effect, weathervane ও ধীর collective।
+৫) কোড: relief.ts-এ আর্কিটেকচার-কমেন্ট, প্রধান ফাংশনের ব্যাখ্যা; নতুন মডিউলে বিস্তারিত কমেন্ট; এই গাইড।
+================================================================================================================================

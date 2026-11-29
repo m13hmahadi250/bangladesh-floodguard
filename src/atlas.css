@@ -1,0 +1,54 @@
+/* The atlas uses warm paper for decisions and translucent ink for moment-to-moment readings. */
+:root{--paper:#eee3c8;--ink:#173f38;--line:#9f997a;--atlas-paper:url('/assets/atlas/paper.webp');--atlas-serif:Georgia,"Noto Serif Bengali",serif}
+.atlas-home,.atlas-loading{position:fixed;inset:0;z-index:24;background:var(--paper) var(--atlas-paper);color:var(--ink);font-family:var(--atlas-serif)}
+.atlas-photo{position:absolute;inset:0 0 0 35%;background:url('/assets/atlas/delta.webp') center/cover no-repeat}
+.atlas-leaf{position:relative;width:min(54%,790px);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3vh,32px);padding:30px 5.5%;background:linear-gradient(90deg,#8f4e38 0 5px,#d3bb94 5px 10px,#8d6349 10px 12px,transparent 13px),var(--atlas-paper);clip-path:polygon(0 0,98% 0,99% 7%,98.6% 13%,99.5% 26%,98.7% 36%,99.5% 42%,98.6% 59%,99.4% 74%,98.5% 89%,99% 100%,0 100%);overflow-y:auto}
+.atlas-leaf:before,.atlas-leaf:after{content:"";position:absolute;inset:16px 18px;pointer-events:none;border-block:3px double #9e9672}
+.atlas-leaf:after{inset:23px 24px;border-block:1px solid #aaa080}
+.atlas-imprint{font:bold 12px/1.15 Georgia;letter-spacing:.13em;align-self:flex-start}
+.atlas-heading{text-align:center;width:100%}.atlas-heading svg{margin:auto}.atlas-heading h1,.atlas-loading h1{font:bold clamp(34px,5.65vw,102px)/1 var(--atlas-serif);letter-spacing:-.065em;margin:.12em 0}.atlas-heading p{font-size:clamp(16px,2.2vw,35px)}
+.atlas-leaf nav{width:min(100%,350px);border-block:1px solid var(--line);padding:10px 0}
+.atlas-leaf nav button,#op #pauseCard button{display:flex;align-items:center;gap:15px;background:transparent;border:0;border-bottom:1px solid #928b6c83;border-radius:0;color:var(--ink);width:100%;padding:.45em .8em;font:bold clamp(17px,1.9vw,29px)/1.25 var(--atlas-serif);text-align:left;cursor:pointer}
+.atlas-leaf nav button:first-child,#op #pauseCard button:first-of-type,.atlas-leaf nav button:is(:hover,:focus-visible),#op #pauseCard button:is(:hover,:focus-visible){background:#18554c;color:#fff4da;clip-path:polygon(0 0,96% 0,100% 50%,96% 100%,0 100%)}
+.atlas-links{display:flex;gap:1.6rem;font:600 13px system-ui}.atlas-links button{cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.atlas-home.modal-open>div:last-child{position:absolute;right:3vw;top:50%;transform:translateY(-50%);width:min(49vw,620px);max-height:92dvh;background:var(--paper) var(--atlas-paper);color:var(--ink);border:1px solid #8b876b;border-radius:4px;box-shadow:0 8px 36px #132e324d}
+.atlas-home.modal-open>div:last-child :is(h2,h3,h4,p,span,label,strong,small,div){color:inherit}
+.atlas-home.modal-open>div:last-child [class*="bg-"]{background:#ded6b9;color:var(--ink);border-color:#aaa183}
+.atlas-home.modal-open>div:last-child button:is(:hover,:focus-visible){background:#19584e;color:white}
+.atlas-loading{display:grid;place-items:center;text-align:center}.atlas-loading small{letter-spacing:.18em}.atlas-loading progress{accent-color:#20584d;margin-top:20px}
+#op #brand,#op #legend,#op #speedo #bar{display:none}
+#op #topbar{left:14px;top:14px;transform:none;min-width:0;width:min(660px,57vw);background:var(--paper) var(--atlas-paper);border:1px solid #afa388;border-radius:6px;box-shadow:0 3px 10px #172d3040}
+#op #topbar .obj{border:0;padding:9px 12px}#op #topbar .obj b{font:700 clamp(13px,1.2vw,18px)/1.25 var(--atlas-serif);color:var(--ink)}#op #topbar .pin{background:#245b50;box-shadow:0 0 0 3px #9eaa89}
+#op #topbar .cell{padding:4px 8px;border-color:#b2aa8b;min-width:44px}#op #topbar .cell small{color:#465749;font-size:9px}#op #topbar .cell b{color:#273f35;font:700 15px Georgia}
+#op aside{top:auto;left:14px;right:auto;bottom:14px;background:var(--paper) var(--atlas-paper);border:2px solid #c9be98;border-radius:7px;max-width:min(20vw,208px)}
+#op aside canvas{border-radius:3px;width:100%}#op aside #distance{color:var(--ink);font:bold 12px/1.15 Georgia}
+#op #speedo{left:auto;right:14px;bottom:14px;transform:none;background:#14382edc;border:1px solid #d5c9ac;border-radius:5px;padding:4px 10px}
+#op #speedo b{font:700 24px Georgia}#op #phase{bottom:6px;text-align:center;color:white}
+#op #storyRadio{bottom:34px;background:#182d29eb;border-left:2px solid #e8ddbc;border-radius:4px}#op #storyRadio small{color:#efdfb8}
+#op #panel{top:76px;left:14px;background:#203e35d6;color:#faf1d8;max-width:28vw}
+#op article{left:auto;right:14px;bottom:63px;background:var(--paper) var(--atlas-paper);color:var(--ink);border:1px solid #ab9c7c;max-width:min(28vw,295px);padding:7px 10px}
+#op nav{top:14px;bottom:auto;background:#203e35dc;max-width:38vw;flex-wrap:wrap;justify-content:flex-end;gap:3px}
+#op nav button{background:#234b40;color:#fff4de;border-color:#bdb495}
+#op footer#keys{left:auto;right:14px;bottom:150px;background:#1c3e33ed;z-index:14}
+#op #end,#op #pauseCard{background:var(--paper) var(--atlas-paper);color:var(--ink);border:3px double #a99e7b;border-radius:5px;box-shadow:0 6px 40px #17332e55}
+#op #end :is(p,b,small,label,span,h2),#op #pauseCard :is(p,small){color:var(--ink)}
+#op #end :is(button,select),#op #end #deploy,#op #end #toGarage,#op #end #resume{background:#20574c;color:#fff4da;border:0;border-radius:2px}
+#op #end #stats{color:var(--ink);border-color:#a89977}.brief-head h2,#op #pauseCard h2{font:bold clamp(26px,3vw,48px)/1.18 var(--atlas-serif)}
+#op #end:has(.atlas-plate){width:min(1120px,96vw);padding:clamp(15px,2.4vw,38px);display:flow-root}
+#op #end[hidden]{display:none!important}
+.atlas-plate{float:right;width:49%;margin:0 0 10px 24px;position:relative;border:3px double #aca382}.atlas-plate canvas{display:block;width:100%}.atlas-plate figcaption{padding:6px 9px;font:italic 16px Georgia;border-top:1px solid #a39978}
+#op #end .brief-head{padding-bottom:7px}#op #end .brief-goal{font-size:14px}#op #end .brief-goal b{font-size:19px}
+#op #end .brief-steps{border-color:#799988}#op #end .brief-steps b{font-size:15px}#op #end .brief-steps span{font-size:12px}
+#op #pauseCard{left:auto;right:1%;top:2%;bottom:2%;width:min(360px,46vw);transform:none;border-right:8px double #a04032;display:flex;flex-direction:column;justify-content:center;padding:24px}
+#op #pauseCard[hidden]{display:none}#op #pauseCard p{font-style:italic;margin-bottom:24px}#op #pauseCard button{font-size:20px}#op #pauseCard button:disabled{opacity:.45}
+#op:has(#pauseCard:not([hidden])) footer#keys{left:14px;right:auto;bottom:20px}
+#op:has(#end:not([hidden]))>:is(#topbar,aside,#speedo,article,footer,nav,#phase,#panel,#storyRadio),#op:has(#pauseCard:not([hidden]))>:is(#topbar,aside,#speedo,article,nav,#phase,#panel,#storyRadio){visibility:hidden}
+@media(max-width:720px){.atlas-leaf{width:69%;padding-inline:6%}.atlas-home.modal-open>div:last-child{width:94vw}.atlas-plate{float:none;width:100%;margin:0 0 12px}.atlas-plate canvas{height:150px;object-fit:contain}#op #topbar{width:61vw}#op #topbar .cell{display:none}#op #topbar .obj{padding:6px}#op nav{top:4px;padding:3px}#op #panel{top:72px}#op #storyRadio{bottom:39px;max-width:55vw}#op #phase{max-width:55vw}}
+@media(max-height:480px){.atlas-leaf{justify-content:flex-start}.atlas-heading svg{height:24px}.atlas-imprint{display:none}}
+
+/* Contact and hold feedback stays on the paper status card, beside the relevant action. */
+#op article:has([data-state="ready"]){border-left:5px solid #227154}
+#op article:has([data-state="warning"]){border-left:5px solid #a24729}
+#op article:has([data-state="loading"]){border-left:5px solid #bd8d37}
+#op article progress{accent-color:#28725b}
+#op #pauseCard button:focus-visible,#op nav button:focus-visible,#op #end button:focus-visible{outline:3px solid #d8a23d;outline-offset:3px}
