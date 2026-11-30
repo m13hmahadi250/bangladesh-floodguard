@@ -10,10 +10,12 @@ export function addAtlasLandscape(scene:T.Scene, bark:T.MeshStandardMaterial) {
   geometry.rotateX(-Math.PI/2); geometry.translate(160,0,-492);
   const pos=geometry.getAttribute('position');
   const colors:number[]=[];
+  const depths=new Uint8Array(pos.count);
   const wet=new T.Color('#917a5c'), grass=new T.Color('#899250'), hedge=new T.Color('#657c45'), color=new T.Color();
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i), z=pos.getZ(i), y=riverLand(x,z);
     pos.setY(i,y);
+    depths[i]=Math.round(255*Math.max(0,Math.min(1,(y+3)/3)));
     color.copy(wet).lerp(grass,T.MathUtils.smoothstep(y,0.1,1.6));
     const field=Math.sin(x*.041+Math.sin(z*.04))*.5+.5;
     color.lerp(hedge,field*T.MathUtils.smoothstep(y,.8,2.2)*.85);
@@ -45,4 +47,8 @@ export function addAtlasLandscape(scene:T.Scene, bark:T.MeshStandardMaterial) {
     });
     grove.position.y=y-.12;scene.add(grove);
   }
+  // One byte per terrain vertex. Water reads the same elevations used by the bank mesh.
+  const chart=new T.DataTexture(depths,289,207,T.RedFormat);
+  chart.magFilter=chart.minFilter=T.LinearFilter;chart.needsUpdate=true;
+  return chart;
 }

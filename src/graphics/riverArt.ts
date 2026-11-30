@@ -111,7 +111,11 @@ function blade(length: number, width: number, arc: number, drop: number) {
   return g;
 }
 
-function foliage(kind: TreePlacement['kind']) {
+const leafShapes=new Map<string,T.BufferGeometry>();
+function foliage(kind: TreePlacement['kind'], coarse=false) {
+  const key=kind+(coarse?'Far':'Near');
+  const cached=leafShapes.get(key);
+  if(cached)return cached;
   const parts: T.BufferGeometry[] = [];
   function leaf(
     l: number,
@@ -126,19 +130,19 @@ function foliage(kind: TreePlacement['kind']) {
     parts.push(blade(l, w, arc, drop).rotateY(yaw).translate(x, y, z));
   }
   if (kind === 'coconut') {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < (coarse?8:12); i++) {
       const a = i * 2.4,
         len = 3.5 + (i % 3) * 0.34,
         up = 0.72 + (i % 4) * 0.17;
       leaf(len, 0.048, up, 1.2, a, 0, 0, 0);
-      for (let j = 1; j < 15; j++) {
+      for (let j = 1; j < 15; j+=coarse?3:1) {
         const t = j / 15,
           along = len * t,
           h = Math.sin(t * Math.PI) * up - 1.2 * t * t;
         for (const s of [-1, 1])
           leaf(
             0.22 + 0.86 * Math.sin(t * Math.PI) ** 0.6,
-            0.07,
+            coarse?.17:.07,
             0.06,
             0.49,
             a + s * (0.73 + 0.3 * t),
@@ -149,7 +153,7 @@ function foliage(kind: TreePlacement['kind']) {
       }
     }
   } else if (kind === 'banana') {
-    for (let i = 0; i < 10; i++)
+    for (let i = 0; i < (coarse?6:10); i++)
       leaf(
         2.5 + (i % 4) * 0.25,
         0.37 + (i % 3) * 0.055,
@@ -162,13 +166,14 @@ function foliage(kind: TreePlacement['kind']) {
       );
   } else {
     const narrow = kind === 'bamboo';
-    for (let i = 0; i < 300; i++) {
+    const count=coarse?45:300;
+    for (let i = 0; i < count; i++) {
       const a = i * 2.39996,
-        v = 1 - (2 * (i + 0.5)) / 300,
+        v = 1 - (2 * (i + 0.5)) / count,
         r = Math.sqrt(1 - v * v) * (1 + 0.13 * Math.sin(i * 0.43));
       leaf(
         narrow ? 0.85 : 1.05,
-        narrow ? 0.095 : 0.225,
+        (narrow ? 0.095 : 0.225)*(coarse?1.9:1),
         0.16,
         0.18 + (i % 5) * 0.08,
         a + 0.42,
@@ -180,6 +185,7 @@ function foliage(kind: TreePlacement['kind']) {
   }
   const out = mergeGeometries(parts)!;
   parts.forEach((p) => p.dispose());
+  leafShapes.set(key,out);
   return out;
 }
 export function tropicalGrove(points: TreePlacement[]) {
@@ -194,6 +200,13 @@ export function tropicalGrove(points: TreePlacement[]) {
     if (!stations.length) continue;
     const height = kind === 'banana' ? 2.6 : kind === 'coconut' ? 7.5 : 5;
     const leaves = new T.InstancedMesh(foliage(kind), leafMat, stations.length);
+    // Grove placement is fixed. Switch its shared crown mesh only when the observer
+    // crosses a range boundary; stems, instance matrices and breakable saplings stay put.
+    leaves.userData.selectFoliage=(x:number,z:number,low:boolean)=>{
+      const r=low?38:108;
+      const near=stations.some(p=>(p.x-x)**2+(p.z-z)**2<r*r);
+      leaves.geometry=foliage(kind,!near);
+    };
     const stems = new T.InstancedMesh(
       new T.CylinderGeometry(kind === 'banana' ? 0.14 : 0.18, kind === 'banana' ? 0.28 : 0.35, height, 10),
       bark,

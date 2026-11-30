@@ -81,16 +81,25 @@ export function createCargoShip(): ShipRig {
   add(rb(6.2,.16,4.05),trim,0,deckY+5.15,-11.2);
   add(rb(2.6,.12,.18),white,0,deckY+9.6,-11.6);
   // deck gear: bollards and tyre fenders along the sides
-  for (const z of [-6, 0, 6, 12])
-    for (const s of [-1, 1])
-      add(new THREE.CylinderGeometry(0.18, 0.2, 0.5, 10), std(0x2a2f33, 0.5, 0.6), s * 3.7, deckY + 0.45, z);
-  for (let z = -12; z <= 14; z += 3.2)
-    for (const s of [-1, 1]) {
-      const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.12, 7, 14), std(0x181a1c, 0.95, 0));
-      t.rotation.y = Math.PI / 2;
-      t.position.set(s * 4.5, 1.6, z);
-      root.add(t);
-    }
+  // Shared fittings use two draw calls. Keep each tyre outside the local hull section.
+  const bollards=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.2,.5,10),std(0x303835,.65,.45),8);
+  const fenders=new THREE.InstancedMesh(new THREE.TorusGeometry(.34,.12,7,14),std(0x262a28,.95,0),18);
+  const stamp=new THREE.Object3D();let ni=0,fi=0;
+  for(const z of [-6,0,6,12])for(const side of [-1,1]){
+    stamp.position.set(side*3.7,deckY+.45,z);stamp.updateMatrix();bollards.setMatrixAt(ni++,stamp.matrix);
+  }
+  stamp.rotation.y=Math.PI/2;
+  for(let z=-12;z<=14;z+=3.2)for(const side of [-1,1]){
+    const j=sections.findIndex(s=>s[0]>=z);
+    const [a,w]=sections[j-1],[b,v]=sections[j];
+    stamp.position.set(side*(w+(v-w)*(z-a)/(b-a)+.06),1.58,z);
+    stamp.updateMatrix();fenders.setMatrixAt(fi++,stamp.matrix);
+  }
+  fenders.count=fi;root.add(fenders,bollards);
+  for(const side of [-1,1]){
+    const lamp=new THREE.MeshStandardMaterial({color:0xf2ebd1,emissive:side<0?0xc7432c:0x459a70,emissiveIntensity:1.2});
+    add(new THREE.CylinderGeometry(.12,.14,.26,8),lamp,side*2.94,deckY+5.37,-11.9);
+  }
   // marked pallet slots (yellow frames) and the launch cradle (two bunks)
   const slotZ = [15, 11, 7],
     cradleZ = 2.5,

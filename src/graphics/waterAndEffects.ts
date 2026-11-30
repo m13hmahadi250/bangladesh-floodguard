@@ -62,7 +62,7 @@ export function sampleWaterHeight(x: number,z: number,time: number) {
   for (const [a,kx,kz,w,phase] of riverWaves) y+=a*Math.sin(kx*x+kz*z-w*time+phase);
   return y*exposure(x,z);
 }
-const waveGLSL = zoneShader+'float riverHeight(vec2 p,float t){return riverExposure(p)*(' + riverWaves.map(([a,kx,kz,w,phase]) =>
+export const waveGLSL = zoneShader+'float riverHeight(vec2 p,float t){return riverExposure(p)*(' + riverWaves.map(([a,kx,kz,w,phase]) =>
   a+'*sin(dot(p,vec2('+kx+','+kz+'))-'+w+'*t+'+phase+')').join('+')+');}';
 
 // Pack vertices near the camera where the hull meets water. Farther out, reflections read as the horizon.
@@ -265,6 +265,34 @@ export class FloodWaterSurface {
     this.originUniform.value.set(cx, cz);
   }
 
+  // Use surveyed bank elevation for a turbid edge, turquoise shallows and a thin wash line.
+  // Apply to both shaders only in the campaign, which owns this atlas.
+  setDepthChart(chart: THREE.DataTexture){
+    const declarations=`uniform sampler2D depthChart;
+    vec3 shoreTint(vec3 base,vec2 p,float t){
+      vec2 uv=(p-vec2(-416.,-904.))/vec2(1152.,824.);
+      if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return base;
+      float shoal=texture2D(depthChart,uv).r;
+      float clear=smoothstep(.22,.75,shoal)*(1.-smoothstep(.78,.98,shoal));
+      float light=.5+.5*sin(p.x*.8+t*.92+sin(p.y*.86-t));
+      vec3 col=mix(base,vec3(.035,.31,.26),clear*.46);
+      col+=vec3(.035,.06,.045)*clear*pow(light,5.);
+      float shore=smoothstep(.83,.96,shoal)*(1.-smoothstep(.96,1.,shoal));
+      return mix(col,vec3(.68,.73,.55),shore*(.28+.20*light));
+    }`;
+    const reflect=this.reflection.material;
+    reflect.uniforms.depthChart={value:chart};
+    reflect.fragmentShader=declarations+reflect.fragmentShader.replace('#include <tonemapping_fragment>',
+      'gl_FragColor.rgb=shoreTint(gl_FragColor.rgb,worldPosition.xz,riverTime);\n#include <tonemapping_fragment>');
+    const previous=this.material.onBeforeCompile.bind(this.material);
+    this.material.onBeforeCompile=(shader,renderer)=>{
+      previous(shader,renderer);shader.uniforms.depthChart={value:chart};
+      shader.fragmentShader=declarations+shader.fragmentShader.replace('#include <alphamap_fragment>',
+        'diffuseColor.rgb=shoreTint(diffuseColor.rgb,vWorldPos.xz,uTime);\n#include <alphamap_fragment>');
+    };
+    this.material.needsUpdate=reflect.needsUpdate=true;
+  }
+
   public get time() { return this.timeUniform.value; }
 
   public update(dt: number, freezeAnimation: boolean): void {
@@ -305,6 +333,7 @@ export class WakeParticlePool {
   private particles: WakeParticle[] = [];
   private maxCount: number;
   private spawnTimer = 0;
+  private activeCount = 0;
   private dummyMatrix = new THREE.Matrix4();
   private dummyPos = new THREE.Vector3();
   private dummyScale = new THREE.Vector3();
@@ -374,6 +403,7 @@ export class WakeParticlePool {
     // 1. Center Stern Prop-Wash Churn
     const centerSlot = this.particles.find((p) => !p.active);
     if (centerSlot) {
+      this.activeCount++;
       centerSlot.active = true;
       centerSlot.x = sternX + (Math.random() - 0.5) * 0.45;
       centerSlot.y = 0.065;
@@ -394,6 +424,7 @@ export class WakeParticlePool {
       const slot = this.particles.find((p) => !p.active);
       if (!slot) break;
 
+      this.activeCount++;
       slot.active = true;
       slot.x = boatX + sinH * 0.7 + cosH * side * 1.18;
       slot.y = 0.062;
@@ -409,12 +440,15 @@ export class WakeParticlePool {
   }
 
   public update(dt: number, riverTime?: number): void {
+    this.instancedMesh.visible=this.activeCount>0;
+    if(!this.activeCount)return;
     for (let i = 0; i < this.maxCount; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
 
       p.age += dt;
       if (p.age >= p.maxAge) {
+        this.activeCount--;
         p.active = false;
         this.dummyPos.set(0, -10, 0);
         this.dummyScale.setScalar(0.001);
@@ -438,6 +472,7 @@ export class WakeParticlePool {
   }
 
   public reset(): void {
+    this.activeCount=0;this.instancedMesh.visible=false;
     for (let i = 0; i < this.maxCount; i++) {
       this.particles[i].active = false;
       this.dummyPos.set(0, -10, 0);

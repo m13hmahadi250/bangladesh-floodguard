@@ -1,3 +1,83 @@
+FLOODGUARD v26 | রিভার রেসকিউ · graphics lab edition
+Compared with published v25 fb040be7dae83ecfbcfc80435d98373ce2bcc64a.
+Open Mission 1 for the Bhola rescue and the two motor-pool drills. Mission 5 has the cargo ship. Mission 6 has the helicopter and moving rain over the boat leg. Unzip and use node serve.mjs to play dist. Source: npm ci, npm run dev. Production: npm run lint and npm run build.
+
+Exam materials
+  docs/v26/STORYBOARD.md — এক পাতায় মিশনের স্থান, দৃশ্য, শব্দ, কাজ ও পরের ধাপ।
+  docs/v26/VALIDATION.md — v25 baseline, prior 28 goals and new 50-item status, reproduction, device and timings.
+  docs/v26/CREDITS.md — reference photographs, material candidates and original Bengali voice assets.
+  docs/v26/ship-Low.mp4 / launch-High.mp4 — measured ship turn/stop and three wave directions. Clips use controlled simulation time.
+  tests/water_capture.py — executable method to generate both clips on a local machine.
+
+1. Wakes | জাহাজের নাকের দুই পাশ আর পেছনের প্রপেলার আলাদা উৎস। জাহাজ ঘুরলেও পুরোনো ফেনা তার আগের জায়গা থেকে ছড়ায়। Show Mission 5 cruising/turning, then brake.
+Say: “Each parcel stores its birth position, heading and age, so a turn leaves a curved trail.”
+2. Waves | বোটের চার পাশে একই ঢেউয়ের উচ্চতা নিই। নিচে নামতে থাকা নাকের দিকে পানি উঠে এলে একটি আঘাত হয়। একই ঢেউ প্রতি ফ্রেমে শব্দ করে না। Show Mission 1 in open water or play the launch clip.
+Say: “The bow closing speed triggers one synchronized splash, sound and optional vibration.”
+3. Water color and weather | মাটির উচ্চতা একবার টেক্সচারে রাখা হয়েছে। অগভীর পাড়ে রং আর আলো বদলায়। মিশন ছয়ে বৃষ্টির পর্দা নদী পার হয়। Show a shallow edge, then the storm mission.
+Say: “One terrain-derived texture drives the shallow-water color on both quality settings.”
+4. Rescue and practice | নৌকা ধীরে ঘাটে আনলে যাত্রী নামে। অনুশীলন করলে মূল চেকপয়েন্ট অক্ষত থাকে। মিশন দুইয়ে দশ মিনিটের খাবার সরবরাহ ঐচ্ছিক। Show the two drills in Mission 1's motor pool.
+Say: “Practice runs share the interaction checks but never write campaign progress.”
+5. Radio | ডাকের উৎস কোথায় তার ওপর শব্দ বাম-ডান হয়। শব্দ বন্ধ থাকলেও বাংলা ক্যাপশন থাকে। Pause → Radio transcript. Show an approach to the porch and the school.
+Say: “Positional calls and directional subtitles communicate the same information.”
+6. Recovery and navigation | মানচিত্রে চাপ দিয়ে গন্তব্য চিহ্ন দিন, একই চিহ্ন চাপলে মুছবে। Pause থেকে টো নিলে ৪৫ সেকেন্ড যোগ হয়। গ্রাফিক্স হারালে আগের চেকপয়েন্টে ফেরা যায়।
+Say: “A WebGL interruption exposes a reload action that reuses the existing checkpoint format.”
+7. Rendering cost | গাছের মুকুট কাছে বিস্তারিত, দূরে কম পাতা। একই জ্যামিতি অনেকে ভাগ করে। দ্রুত চলে যাওয়া ছোট ইফেক্টে নির্দিষ্ট সংখ্যক স্লট বারবার ব্যবহার করি।
+Say: “Instancing, distance-dependent crown geometry and a fixed foam pool bound rendering work.”
+
+FINAL SOURCE INDEX | CHANGED, paths and inclusive lines in the distributed v26 source
+
+src/relief.ts | 1–2, 179, 202–203, 207–209, 216–217, 313–315, 597, 682–691, 705–712, 1316, 1783–1788, 1842–1856, 2003, 2097, 2758, 2804, 2870, 2875–2876, 2883, 2941, 2965, 3070, 3117, 3359, 3405, 3528–3530, 3588, 3609–3619, 3693–3707, 3711–3712, 3729–3733, 3736–3746, 3909, 3911, 3929, 3971–3980, 4115–4116, 4661–4663, 4665–4668, 4670–4680, 4703, 4869–4872, 4890–4902, 4905–4908, 4910–4911, 4913, 5261, 5265–5269, 5306–5308, 5314–5328, 5500–5501, 5510, 5545–5546, 5810
+  startRelief: mission-stage integration: vessel dimensions/impact, sound and rain, port practice, safe recovery, minimap, HUD, adaptive rendering, foliage and save validation. Show each system in the mission named above.
+
+src/expeditionSound.ts | 108–111, 115–132, 139, 144, 174–181, 195
+  expeditionSound: preload calls, position voices, reduce crowd gain during dialogue, hull slap and weather mix. Compare the porch and quiet canal.
+
+src/graphics/vesselFoam.ts | 1–76
+  VesselFoam: pooled parcels with an independent lifetime and outward velocity. Show stern and both sides during a chase-camera turn.
+
+src/graphics/waterAndEffects.ts | 65, 268–295, 336, 406, 427, 443–444, 451, 475
+  waveGLSL, FloodWaterSurface.setDepthChart, WakeParticlePool: share analytic waves, sample the terrain chart and skip idle pool work. Compare shoreline in Low and High.
+
+src/graphics/atlasLandscape.ts | 13, 18, 50–53
+  addAtlasLandscape: output a one-channel terrain survey alongside the visible bank mesh.
+
+src/graphics/rainFront.ts | 1–29
+  RainFront.update: one reusable line batch and moving intensity envelope; camera-relative drops, Mission 6 river.
+
+src/graphics/atmosphere.ts | 204–208
+  Atmosphere.cloudFront: link storm strength with cloud cover and directional illumination.
+
+src/graphics/riverArt.ts | 114–118, 133, 138, 145, 156, 169–170, 172, 176, 188, 203–209
+  foliage and tropicalGrove: cache detailed/far geometry and swap instance batches at surveyed distance.
+
+src/graphics/ship.ts | 84–102
+  createCargoShip: port/starboard bridge lights and instanced fenders/bollards; check the port and starboard profiles in Mission 5.
+
+src/graphics/shoals.ts | 44–45, 47, 51
+  buildShoals: seeded asymmetric groves and clearings on dry shoals.
+
+src/graphics/charLife.ts | 12, 15, 35–41
+  addCharLife.update: cull distant wildlife and skip its pose updates.
+
+src/atlas.css | 124–125
+  context-recovery: accessible opaque interruption panel over the failed canvas.
+
+tests/water_capture.py | 1–41
+  main: capture the real renderer at fixed 100 ms intervals and encode a clip. This is separate from the FPS benchmark.
+
+Additional assets: public/assets/audio/call-{porch,elder,volunteer}.ogg; dist contains their shipped copies and generated build chunks. Individual resource credits and spoken text are in docs/v26/CREDITS.md.
+
+90-SECOND DEMO
+0–12 s: Open the mission-one motor pool. Identify the two practice choices and why the boat travels by ferry.
+12–32 s: Play the ship clip; point to both bow arms, stern wash, the turning trail and the final stop.
+32–50 s: Play the launch clip; explain the four wave samples, three headings and impact cooldown.
+50–65 s: Show the marked shallow edge, raised jetty and school reception. Explain why safe delivery counts at the dock.
+65–80 s: Resume the family checkpoint, settle at the jetty and hold E; show the result or the docking drill.
+80–90 s: Show the before/after frame times in VALIDATION.md and name the test device.
+
+Verified: production build, route and component regressions, v25 save restored with two people, duplicate pickup, final keyboard unload, docking practice save isolation, context loss/reload, touch cancellation, virtual controller disconnect. Software benchmark Low 502.3 ms / 1.99 FPS and High 377.0 ms / 2.65 FPS. The status ledger identifies hardware, full playthrough and remaining art/audio coverage separately.
+HISTORICAL PROJECT GUIDE
+
 FLOODGUARD • v25 • Bhola Char / ভোলার চরের ডাক
 Computer Graphics Lab | Edition notes, source comparison and viva
 Baseline: published v24, bd4ebc0fa30bcf5b1541ebbfde056991ee593691. The detailed source index below compares against this snapshot.

@@ -41,13 +41,14 @@ export function buildShoals(scene: THREE.Scene, houses: [number, number][], avoi
     if (s.solid) {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(s.r * 0.6, s.r * 0.72, 0.4, 28), grassMat); cap.position.set(s.x, 0.88, s.z); scene.add(cap);
       // Space stems across the dry interior. The crown and trunk share one transform.
-      const count = 4 + Math.floor(rnd() * 3);
+      const count = 1 + Math.floor(rnd() * 6);
+      const sector=rnd()*Math.PI*2;
       for (let i = 0; i < count; i++) {
-        const angle = (i + rnd() * .5) * Math.PI * 2 / count;
+        const angle = sector + (rnd()-.5)*3.9;
         const distance = (.18 + .31 * rnd()) * s.r;
         trees.push({ x: s.x + Math.cos(angle) * distance, z: s.z + Math.sin(angle) * distance,
           scale: .78 + rnd() * .39, rotationY: rnd() * Math.PI * 2,
-          kind: i % 3 === 0 ? 'coconut' : i % 3 === 1 ? 'banana' : 'mango' });
+          kind: rnd()<.45 ? 'coconut' : rnd()<.5 ? 'banana' : 'mango' });
       }
     }
     // reeds around the rim

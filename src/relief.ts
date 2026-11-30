@@ -1,3 +1,5 @@
+import { RainFront } from './graphics/rainFront';
+import { VesselFoam } from './graphics/vesselFoam';
 import {vivaOverlay} from './graphics/vivaOverlay';
 import {addCharLife,landingSign} from './graphics/charLife';
 import { exposure, surveyCurrent, passengerDraft, steeringGain } from './world/waterZones';
@@ -174,6 +176,7 @@ export function startRelief(host: HTMLElement) {
   radio.setAttribute('role', 'status');
   radio.innerHTML = '<small></small><p></p>';
   el('op').append(radio);
+  let nextCall=0,callUntil=0,callCaption='';
   let lastTransmission = '', riverEntryTime = -1;
   let voiceEnabled=false;
   const speech='speechSynthesis' in window ? window.speechSynthesis : undefined;
@@ -196,17 +199,22 @@ export function startRelief(host: HTMLElement) {
     window.addEventListener('pagehide',()=>speech.cancel());
   }
   // Reuse the subtitle nodes. Only new transmissions are announced to assistive technology.
-  function transmit(speaker: string, line: string) {
+  const transcript:string[]=[];
+  function transmit(speaker: string, line: string, localCall=false) {
     const key = speaker + line;
     if (lastTransmission === key) return;
     lastTransmission = key;
-    speak(line);
+    transcript.push(speaker+" · "+line);
+    if(transcript.length>40)transcript.shift();
+    if(!localCall){if(voiceEnabled && !muted)audio?.duckRadio();speak(line);}
     radio.hidden = false;
     radio.firstElementChild!.textContent = '◉  রেডিও  /  ' + speaker;
     radio.lastElementChild!.textContent = line;
   }
   el('mname').textContent = 'Mission ' + mission + ' · ' + dispatch.name;
   const scene = new T.Scene();
+  const showers=mission===6?new RainFront(scene):undefined;
+  let rainfall=0;
   scene.fog = new T.FogExp2(0xa5ccda, 0.004);
   new RGBELoader().load('/assets/environment/kloppenheim_06_puresky_1k.hdr', (sky) => {
     sky.mapping = T.EquirectangularReflectionMapping;
@@ -302,6 +310,9 @@ export function startRelief(host: HTMLElement) {
   water.reflection.scale.set(4, 4, 1);
   const wake = new WakeParticlePool(startLow?45:90);
   scene.add(wake.instancedMesh);
+  const vesselFoam = new VesselFoam();
+  scene.add(vesselFoam.mesh);
+  let lastBow = NaN, bowVelocity = 0, nextSlap = 0, slapCount = 0;
   new GLTFLoader().load('/assets/models/dock-lantern.glb', (asset) => {
     const bounds = new T.Box3().setFromObject(asset.scene),
       size = bounds.getSize(new T.Vector3());
@@ -583,7 +594,7 @@ export function startRelief(host: HTMLElement) {
       scene.add(m);
     }
   }
-  addAtlasLandscape(scene, surface('bark_brown_02', 1, 3));
+  water.setDepthChart(addAtlasLandscape(scene, surface('bark_brown_02', 1, 3)));
   const houseArt = [
     createCorrugatedTinTexture(),
     createBambooWeaveTexture(),
@@ -668,6 +679,16 @@ export function startRelief(host: HTMLElement) {
   box(reception,0,-.85,0,7,1.7,8,cream);
   box(reception,0,.93,1.5,2.1,.13,.85,wood);
   for(const sx of [-.86,.86])box(reception,sx,.45,1.5,.14,.90,.55,wood);
+  // Sandbag courses protect the dry side of the receiving courtyard. One shared mesh.
+  const bags=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({color:0xa59068,roughness:.99}),18);
+  const stampBag=new T.Object3D();
+  for(let i=0;i<18;i++){
+    stampBag.scale.set(.54,.19,.31);
+    stampBag.rotation.y=.12*Math.sin(i*1.9);
+    stampBag.position.set(516+(i%9)*.91+Math.floor(i/9)*.28,2.53+Math.floor(i/9)*.29,-230.6);
+    stampBag.updateMatrix();bags.setMatrixAt(i,stampBag.matrix);
+  }
+  scene.add(bags);
   const volunteers = [
     createVillagerCharacterMesh('lungi_shirt',0x294d62,0x182d3e,false,false,false,{uniform:true,seed:29}),
     createVillagerCharacterMesh('salwar',0x326b64,0xcfa34d,true),
@@ -681,13 +702,14 @@ export function startRelief(host: HTMLElement) {
   for (const side of ['left','right'])box(officer.getObjectByName(side+'ArmPivot')!,0,.027,0,.102,.022,.094,cream);
   const receptionArm=volunteers[1].getObjectByName('rightArmPivot')!;
   obstacles.push({x: 510, z: -231, r: 8});
-  const vegetation = Array.from({ length: 385 }, (_, i) => ({
-    kind: i % 3 === 0 ? ('banana' as const) : ('coconut' as const),
-    x: roadX(28 + ((i * 47) % (startZ - 40))) + (i % 2 ? 1 : -1) * (18 + (i % 4) * 0.75),
-    z: 28 + ((i * 47) % (startZ - 40)),
-    scale: 0.8 + (i % 5) * 0.13,
-    rotationY: i * 2.4,
-  })).filter((p) => !level.bypass || Math.abs(p.x - bypassX(p.z)) > ROAD_HALF + 2);
+  let vergeSeed=mission*7919;
+  const vergeRandom=()=>{vergeSeed=(Math.imul(1664525,vergeSeed)+1013904223)>>>0;return vergeSeed/4294967296;};
+  const vegetation=Array.from({length:340},()=>{
+    const z=28+vergeRandom()*(startZ-40),side=vergeRandom()<.5?-1:1;
+    const x=roadX(z)+side*(ROAD_HALF+5+vergeRandom()*11);
+    const species=vergeRandom();
+    return {x,z,kind:species<.35?'banana' as const:species<.7?'coconut' as const:'mango' as const,scale:.68+vergeRandom()*.83,rotationY:vergeRandom()*Math.PI*2};
+  }).filter(p=>Math.sin(p.z*.042+p.x*.02)>.0 && (!level.bypass || Math.abs(p.x-bypassX(p.z))>ROAD_HALF+2));
   for (let z = 0; z < startZ + 200; z += 200)
     scene.add(tropicalGrove(vegetation.filter((p) => p.z >= z && p.z < z + 200)));
   // flooded paddies: only the tips of the rice and reeds break the surface
@@ -1291,7 +1313,7 @@ export function startRelief(host: HTMLElement) {
   }
   const fl = { x: 0, z: 0 };
   function updateRiver(dt: number, bx: number, bz: number) {
-    life.update(clock);
+    life.update(clock,bx,bz,low);
     let reedDirty = false;
     reedSpots.forEach((c, i) => {
       const dx = c.x - bx,
@@ -1758,6 +1780,12 @@ export function startRelief(host: HTMLElement) {
 
   // ---- briefing and motor pool ----------------------------------------------------------------------
   const garage = el('end');
+  let practice:''|'ferry'|'dock'='';
+  function passDrill(){
+    done=true;audio?.active(false);pad.feedback.stop();document.exitPointerLock?.();
+    garage.hidden=false;garage.innerHTML='<h2>অনুশীলন সম্পন্ন</h2><p>Practice complete · campaign checkpoint kept.</p><button>Back to briefing</button>';
+    garage.querySelector('button')!.onclick=()=>location.reload();
+  }
   function showBriefing() {
     const b = level.briefing;
     garage.hidden = false;
@@ -1811,6 +1839,21 @@ export function startRelief(host: HTMLElement) {
       deploy();
     };
     setupResume();
+    if(mission===1){
+      for(const drill of ['ferry','dock'] as const){
+        const btn=document.createElement('button');btn.textContent=drill==='ferry'?'Practice · board ferry':'Practice · dock at school';
+        garage.append(btn);btn.onclick=()=>{
+          practice=drill;deploy();
+          if(drill==='ferry'){advance(true);inspection=inspections.length;placeTruck(GHAT_X,39,0);}
+          else{
+            while(stage<5)advance(true);
+            boardPerson(0);boardPerson(1);vehicle.position.set(494,0,-202);heading=-1.94;
+            setLook('dusk');
+          }
+          snapCam=true;
+        };
+      }
+    }
 
   }
   // Show the chosen vehicle geometry and read its handling values for the motor-pool preview.
@@ -1957,6 +2000,7 @@ export function startRelief(host: HTMLElement) {
     }
     d.opposite.visible=false;
     d.sign.visible = false;
+    if(practice==='ferry' && stage===2 && !silent){passDrill();return;}
     if (!silent) audio?.success();
   }
   // the launch is itself a liftable item
@@ -2050,6 +2094,7 @@ export function startRelief(host: HTMLElement) {
     return true;
   }
   function boardPatient(i: number) {
+    if(S.aboard.includes(i)||S.sheltered.includes(i))return;
     const pp = passengers[i];
     stretcher.visible = true;
     stretcher.add(pp);
@@ -2710,7 +2755,7 @@ export function startRelief(host: HTMLElement) {
           ? 'No stretcher aboard: the crane work was skipped'
           : null
         : slotsFree() < ids.length
-          ? 'Not enough places for ' + ids.length + ': unload a crate here first'
+          ? 'আরও আসন দরকার (' + ids.length + ')। আগে মাল বা যাত্রী সঠিক ঘাটে নামান।'
           : null,
     act: () => {
       if (stretcher) boardPatient(ids[0]);
@@ -2756,6 +2801,7 @@ export function startRelief(host: HTMLElement) {
     avail: () => S.aboard.includes(pid),
     block: () => (S.comfort <= 0 ? 'Patient condition critical' : null),
     act: () => {
+      if(!S.aboard.includes(pid)||S.sheltered.includes(pid))return;
       const pp = passengers[pid];
       scene.add(pp);
       pp.position.set(pos.x + 1.2, 1.42, pos.z-3.7);
@@ -2821,17 +2867,20 @@ export function startRelief(host: HTMLElement) {
           S.onBoat[it.kind as string] = Math.max(0, (S.onBoat[it.kind as string] || 1) - 1);
           n++;
         }
+        if(id==='food' && cnt()>=total && foodArrival===null)foodArrival=Math.floor(elapsed);
       },
       done: () => cnt() >= total,
     };
   };
+  // Mission 2 keeps its two independent deliveries. A timely food landing is an optional commendation.
+  let foodArrival:number|null=null;
   const objs: Obj[] = (() => {
     switch (level.id) {
       case 2:
         return [
           deliverKinds('lj', PLACES.A, 'Kadamtali ghat · lifejackets', ['lifejackets'], 2),
           pickup('famA', PLACES.A, 'Kadamtali ghat · family', [0, 1]),
-          deliverKinds('food', PLACES.CLINIC, 'Bazar ghat · dry food', ['food'], 2),
+          deliverKinds('food', PLACES.CLINIC, 'Bazar ghat · dry food (optional: within 10 min)', ['food'], 2),
           collect(
             'quay',
             LAUNCH,
@@ -2889,6 +2938,7 @@ export function startRelief(host: HTMLElement) {
       v: 5,
       level: mission,
       stage,
+      foodArrival,
       launchPose: stage === 4 && (S.boatAfloat || S.boatOnShip) ? boat.root.position.toArray() : null,
       elapsed: Math.floor(elapsed),
       hull,
@@ -2912,7 +2962,7 @@ export function startRelief(host: HTMLElement) {
   }
   // Serialize mission facts at a completed action boundary so a reload can resume without repeating deliveries.
   function saveCkpt() {
-    if (stage < 1 || stage > 5) return;
+    if (practice || stage < 1 || stage > 5) return;
     try {
       localStorage.setItem(ckptKey, JSON.stringify(snapshot()));
     } catch {}
@@ -3017,6 +3067,7 @@ export function startRelief(host: HTMLElement) {
         heading = -Math.PI / 2;
       }
     }
+    if(practice==='ferry' && stage===2 && !silent){passDrill();return;}
     if (!silent) audio?.success();
     yaw = 0;
     hold = 0;
@@ -3063,6 +3114,7 @@ export function startRelief(host: HTMLElement) {
       }
     }
     elapsed = sv.elapsed || 0;
+    foodArrival=Number.isFinite(sv.foodArrival)?sv.foodArrival:null;
     hull = T.MathUtils.clamp(sv.hull ?? 100, 1, 100);
     if (
       sv.stage === 4 &&
@@ -3304,6 +3356,7 @@ export function startRelief(host: HTMLElement) {
     saveCkpt();
   }
   function finishLevel() {
+    if(practice){passDrill();return;}
     stage = 6;
     done = true;
     ctl = 'foot';
@@ -3349,6 +3402,7 @@ export function startRelief(host: HTMLElement) {
       (mission===1 ? ' · Priority pickup: '+(S.sheltered.includes(3)?'delivered':'not collected') : '') +
       (level.id === 3 ? ' · patient comfort <b>' + comfort + '%</b>' : '') +
       '</div>' +
+      (level.id === 2 && foodArrival!==null ? '<div>Food delivery · '+(foodArrival<=600?'within 10 min':'standard delivery')+'</div>':'') +
       (level.id === 2 ? '<div>Crates delivered: <b>' + crates + ' / 4</b></div>' : '') +
       '<div>Cargo condition: <b>' +
       cargo +
@@ -3471,6 +3525,9 @@ export function startRelief(host: HTMLElement) {
         Number.isInteger(sv.stage) &&
         sv.stage >= 1 &&
         sv.stage <= 5 &&
+        (!sv.pose || [sv.pose.x,sv.pose.z,sv.pose.heading].every(Number.isFinite)) &&
+        [sv.S?.aboard,sv.S?.sheltered].every(list=>list===undefined || (Array.isArray(list) && list.every((id:unknown)=>Number.isInteger(id) && Number(id)>=0 && Number(id)<passengers.length) && new Set(list).size===list.length)) &&
+        !(sv.S?.aboard || []).some((id:number)=>sv.S?.sheltered?.includes(id)) &&
         fleetOk(sv.truck) &&
         fleetOk(sv.boat) &&
         Number.isFinite(sv.elapsed) &&
@@ -3528,7 +3585,7 @@ export function startRelief(host: HTMLElement) {
   const pad = new Controller();
   // The simulation reports contact once. Audio and haptics consume the same impact independently.
   function bump(force: number) {
-    if (started && !paused && !done && pad.active) pad.feedback.hit(force);
+    if (started && !paused && !done && pad.active && !gentle.checked) pad.feedback.hit(force);
   }
   window.addEventListener('pagehide', () => pad.feedback.stop());
   document.addEventListener('visibilitychange', () => {
@@ -3549,6 +3606,17 @@ export function startRelief(host: HTMLElement) {
   // Browser fullscreen needs a user gesture. Installed iPhone web apps already use the standalone viewport.
   const op = el('op');
   const nav = op.querySelector('nav')!;
+  // Mission options live inside the pause card to keep the chase view clear.
+  const log=document.createElement('details'), title=document.createElement('summary'), logText=document.createElement('div');
+  title.textContent='Radio transcript · বেতার বার্তা';log.append(title,logText);
+  log.ontoggle=()=>{if(log.open)logText.textContent=transcript.join('\n\n');};
+  logText.style.cssText='white-space:pre-line;max-height:24vh;overflow:auto;text-align:left;font-size:.85rem';
+  pauseCard.append(log);
+  const comfortToggle=document.createElement('label'), gentle=document.createElement('input');
+  gentle.type='checkbox';
+  try{gentle.checked=localStorage.getItem('fg_gentle')==='1';}catch{}
+  gentle.onchange=()=>{pad.feedback.stop();try{localStorage.setItem('fg_gentle',gentle.checked?'1':'0');}catch{}};
+  comfortToggle.append(gentle,' Gentle camera · disable vibration');pauseCard.append(comfortToggle);
   const updateDemo=vivaOverlay(scene,nav);
   const toolsButton = document.createElement('button');
   toolsButton.id = 'mobileTools';
@@ -3622,10 +3690,26 @@ export function startRelief(host: HTMLElement) {
     else { if(ctl==='foot') heading-=dx*.005; else yaw-=dx*.005; pitch=T.MathUtils.clamp(pitch+dy*.004,-.28,1.2); }
   });
   touchCanvas.addEventListener('lostpointercapture',()=>{finger=undefined;});
+  const tow=document.createElement('button');
+  tow.textContent='Tow to nearest landing · +45 s';
+  pauseCard.append(tow);
+  tow.onclick=()=>{
+    if(ctl!=='boat'||!paused||done||practice)return;
+    const pos=vehicle.position;
+    const options=[PLACES.SCHOOL,PLACES.A,PLACES.B,PLACES.CLINIC,PLACES.CHAR,DOCK.launch];
+    options.sort((a,b)=>Math.hypot(pos.x-a.x,pos.z-a.z)-Math.hypot(pos.x-b.x,pos.z-b.z));
+    for(const dock of options){
+      const [x,z]=safeWaterPoint(dock.x,dock.z+5);
+      if(wetObstacles.some(([cx,cz,w,d])=>pierContact(x,z,1.6,cx,cz,w,d)))continue;
+      pos.set(x,0,z);speed=lat=yawV=throttleWater=hop=0;grounded=sliding=false;
+      elapsed+=45;lastBow=NaN;snapCam=true;saveCkpt();pause();return;
+    }
+  };
   const pause = () => {
     if (done || !started) return;
     paused = !paused;
-    if (paused) {pad.feedback.stop(); if(voiceEnabled)speech?.cancel();}
+    if(paused)tow.hidden=ctl!=='boat' || !!practice;
+    if (paused) {clearTouch(); throttleWater=0; pad.feedback.stop(); if(voiceEnabled)speech?.cancel();}
     audio?.active(!muted && !paused);
     if (paused) document.exitPointerLock?.();
     keys.clear();
@@ -3642,9 +3726,24 @@ export function startRelief(host: HTMLElement) {
   el('pauseControls').onclick = () => {
     guideOpen = !guideOpen; el('keys').hidden = !guideOpen;
   };
-  el('retryCheckpoint').onclick = () => location.assign(location.pathname+'?campaign='+mission+'&continue=1#relief');
+  function reloadMission(resume:boolean){
+    const url=new URL(location.pathname+'?campaign='+mission+(resume?'&continue=1':'')+'#relief',location.href);
+    if(url.href===location.href)location.reload();else location.assign(url.href);
+  }
+  el('retryCheckpoint').onclick = () => reloadMission(true);
   el('atlasMenu').onclick = () => location.assign(location.pathname);
   el('pause').onclick = pause;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && started && !paused && !done)pause();});
+  renderer.domElement.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    if(started && !done && !paused)pause();
+    const message=document.createElement('section');message.className='context-recovery';
+    message.setAttribute('role','alertdialog');
+    const text=document.createElement('p');text.textContent='Graphics interrupted · সর্বশেষ সংরক্ষিত চেকপয়েন্ট থেকে ফিরুন।';
+    const reload=document.createElement('button');reload.textContent=loadSaved()?'Restore checkpoint':'Reload mission';
+    reload.onclick=()=>reloadMission(!!loadSaved());
+    message.append(text,reload);op.append(message);reload.focus();
+  },{once:true});
   el('exit').onclick = () => location.assign(location.pathname);
   const homeOf = new Map<string, { parent: T.Object3D; pos: T.Vector3; rot: T.Euler; scale: T.Vector3 }>();
   const rememberHome = (it: Item) =>
@@ -3807,8 +3906,9 @@ export function startRelief(host: HTMLElement) {
   window.onblur = () => {
     if (!paused && !done) pause();
   };
+  let resolutionScale=1, sampleSeconds=0, sampleFrames=0;
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? .8 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? .8 : 2)*resolutionScale);
     const {width,height}=op.getBoundingClientRect();
     renderer.setSize(width,height);
     camera.aspect = width / Math.max(1,height);
@@ -3826,7 +3926,7 @@ export function startRelief(host: HTMLElement) {
     resize();
   }
   el('quality').onclick = () => {
-    low = !low;
+    low = !low;resolutionScale=1;sampleSeconds=sampleFrames=0;
     renderer.shadowMap.enabled = !low;
     road.map = roadTexture(low ? '1k' : '4k');
     water.setQuality(low ? 'Low' : 'High');
@@ -3867,6 +3967,16 @@ export function startRelief(host: HTMLElement) {
       cache.set(id + '#', v);
       el(id).innerHTML = v;
     }
+  };
+  let pin:Point|null=null;
+  let chartView={cx:0,cz:0,k:1};
+  chart.canvas.title='Tap to mark a waypoint. Tap the pin to remove it.';
+  chart.canvas.style.pointerEvents='auto';
+  chart.canvas.onclick=event=>{
+    const r=chart.canvas.getBoundingClientRect();
+    const px=208*(event.clientX-r.left)/r.width-104,py=170*(event.clientY-r.top)/r.height-85;
+    const x=chartView.cx+px/chartView.k,z=chartView.cz+py/chartView.k;
+    pin=pin && Math.hypot(pin[0]-x,pin[1]-z)*chartView.k<10 ? null : [x,z];
   };
   let routeKey = '', chartRoute:Point[]=[];
   function map(x: number, z: number, t: Target, pulse: number) {
@@ -4002,6 +4112,8 @@ export function startRelief(host: HTMLElement) {
       for (const o of stage === 5 ? [] : []) {
         void o;
       }
+    chartView={cx,cz,k};
+    if(pin){chart.fillStyle='#ae4938';chart.strokeStyle='#fff1be';chart.lineWidth=2;chart.beginPath();chart.arc(X(pin[0]),Y(pin[1]),5,0,Math.PI*2);chart.fill();chart.stroke();}
     chart.save();
     chart.translate(X(x), Y(z));
     chart.rotate(-heading);
@@ -4546,9 +4658,26 @@ export function startRelief(host: HTMLElement) {
   const needPeople =
     level.id === 3 ? 1 : level.id === 2 ? 2 : level.id === 5 ? 2 : level.id === 6 ? 5 : level.id >= 4 ? 4 : 2;
   // Schedule the next browser frame, poll input and accumulate elapsed seconds. Rendering can run at a different rate from physics.
+  const foliageGroups:Array<(x:number,z:number,low:boolean)=>void>=[];
+  scene.traverse(node=>{if(node.userData.selectFoliage)foliageGroups.push(node.userData.selectFoliage);});
+  let nextFoliageSurvey=-1;
   function frame(now: number) {
+    if(now>nextFoliageSurvey){
+      nextFoliageSurvey=now+450;
+      for(const select of foliageGroups)select(vehicle.position.x,vehicle.position.z,low);
+    }
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const frameSeconds=Math.max(0,(now-last)/1000);
+    if(started && !done && !paused && !document.hidden && frameSeconds<2){
+      sampleSeconds+=frameSeconds;sampleFrames++;
+      if(sampleSeconds>=4 && sampleFrames>=12){
+        const ms=1000*sampleSeconds/sampleFrames;
+        const target=ms>42?Math.max(.65,resolutionScale-.10):ms<17?Math.min(1,resolutionScale+.05):resolutionScale;
+        if(target!==resolutionScale){resolutionScale=target;resize();}
+        sampleSeconds=sampleFrames=0;
+      }
+    }
+    const dt = Math.min(frameSeconds, 0.1);
     last = now;
     pollPad(dt);
     updateGuide();
@@ -4571,6 +4700,7 @@ export function startRelief(host: HTMLElement) {
       renderer.render(scene, camera);
       return;
     }
+    if(stage>=2 && mission===1)audio?.preloadCalls();
     elapsed += dt;
     clock += dt;
     hitAge += dt;
@@ -4736,10 +4866,10 @@ export function startRelief(host: HTMLElement) {
         beam = boatMode ? 1.05 : 4.0;
       const sn = Math.sin(heading),
         cs = Math.cos(heading);
-      const bow = sampleWaterHeight(x - sn * reach, z - cs * reach, clock),
-        stern = sampleWaterHeight(x + sn * reach, z + cs * reach, clock);
-      const port = sampleWaterHeight(x - cs * beam, z + sn * beam, clock),
-        starboard = sampleWaterHeight(x + cs * beam, z - sn * beam, clock);
+      const bow = sampleWaterHeight(x - sn * reach, z - cs * reach, water.time),
+        stern = sampleWaterHeight(x + sn * reach, z + cs * reach, water.time);
+      const port = sampleWaterHeight(x - cs * beam, z + sn * beam, water.time),
+        starboard = sampleWaterHeight(x + cs * beam, z - sn * beam, water.time);
       pitchT = T.MathUtils.lerp(pitchT, T.MathUtils.clamp(accel * 0.012, -0.06, 0.08), 1 - Math.exp(-4 * dt));
       rollT = T.MathUtils.lerp(
         rollT,
@@ -4757,21 +4887,30 @@ export function startRelief(host: HTMLElement) {
         Math.atan2(bow - stern, 2 * reach) * heavy +
         (ctl === 'ship' ? -shipTrim() * 0.02 : 0);
       vehicle.rotation.z = rollT * heavy + Math.atan2(starboard - port, 2 * beam) * heavy;
+      if (boatMode && dt>.001) {
+        // Compare the rising surface at the moving bow with its lagged vertical velocity.
+        const surfaceV = Number.isFinite(lastBow) ? (bow-lastBow)/dt : 0;
+        const closing = surfaceV-bowVelocity;
+        if (!sliding && speed>2.8 && bowVelocity<-.08 && closing>.23 && water.time>=nextSlap) {
+          const power = Math.min(1,closing);
+          vesselFoam.splash(x-sn*reach,z-cs*reach,heading,water.time,power,!low);
+          audio?.slap(power); bump(power*.38); shake=Math.max(shake,.025*power);
+          slapCount++; nextSlap=water.time+.72;
+        }
+        bowVelocity += (surfaceV-bowVelocity)*(1-Math.exp(-3*dt));
+        lastBow=bow;
+      }
       if (boatMode) boat.propeller.rotation.x += Math.abs(speed) * dt * 3 + inp.throttle * dt * 20;
     }
-    if ((boatMode || ctl === 'ferry' || ctl === 'ship') && Math.abs(speed) > 0.3) {
-      const aft = ctl === 'ferry' ? FERRY_HALF * 0.7 : ctl === 'ship' ? 14 : 0;
-      wake.spawnAtBoat(
-        x + Math.sin(heading) * aft,
-        z + Math.cos(heading) * aft,
-        heading,
-        speed,
-        dt,
-        low ? 'Low' : 'High',
-      );
+    if (boatMode || ctl === 'ferry' || ctl === 'ship') {
+      const length = boatMode ? 2.55*level.boatScale : ctl==='ship' ? 17 : FERRY_HALF;
+      const beam = boatMode ? 1.42*level.boatScale : ctl==='ship' ? 4.25 : 7.0;
+      vesselFoam.trail(x,z,heading,speed,water.time,length,beam);
     }
+    if (!boatMode) lastBow=NaN;
+    vesselFoam.update(water.time);
     if(boatMode)updateDemo(vehicle,x,z,heading,clock,S.aboard.length,1.4*level.boatScale);
-    wake.update(dt,clock);
+    wake.update(dt,water.time);
     if (boatMode || ctl === 'ferry' || ctl === 'ship') updateRiver(dt, x, z);
     // ---- objective of this moment --------------------------------------------------------------------------
     let t: Target = { x, z, label: '', task: '' },
@@ -5119,9 +5258,14 @@ export function startRelief(host: HTMLElement) {
       } else {
         if (nearest) t = nearest;
         if (near.length) block = near[0].block();
-        else if(nearest && d2(nearest.x,nearest.z)<12 && !calm)block='Dock approach · reduce speed below 5 km/h and let sideways drift settle';
+        else if(nearest && d2(nearest.x,nearest.z)<12 && !calm)block='ঘাটে ভিড়তে ৫ কিমি/ঘণ্টার নিচে আসুন। পাশের স্রোত সামলে আবার চেষ্টা করুন।';
       }
       if (!nearest && !done && !arrivals.size && objDone()) finishLevel();
+    }
+    if(showers && boatMode){
+      rainfall=showers.update(camera,water.time,x,low);
+      if(scene.fog instanceof T.FogExp2)scene.fog.density=LOOKS[atmo?.look??'dusk'].fogDensity+.004*rainfall;
+      atmo?.cloudFront(rainfall);
     }
     // Dispatch reads the same stage, cargo and rescue target that enable the interaction.
     // A resumed checkpoint goes directly to its current call instead of replaying old dialogue.
@@ -5159,13 +5303,29 @@ export function startRelief(host: HTMLElement) {
         line = elapsed - riverEntryTime < 12 || !id ? chapter.afloat : riverCalls[id] || chapter.afloat;
       }
       if(mission===1 && boatMode){
-        if(S.aboard.includes(0))line='পুরোনো ঘাট ডুবে গেছে। শাপলা স্কুলের আলোকিত উঁচু ঘাটে নিন। আসন খালি থাকলে সাঁকোপাড়ার প্রবীণকেও তুলতে পারেন।';
+        if(practice==='dock')line='স্কুলঘাটে ধীরে ভিড়ুন। ৫ কিমি/ঘণ্টার নিচে গিয়ে নৌকা স্থির রাখুন, তারপর যাত্রী নামান।';
+        else if(S.sheltered.includes(0))line='শাপলা স্কুল থেকে বলছি। পরিবার নিরাপদে এসেছে। স্বেচ্ছাসেবকেরা তাঁদের ভেতরে নিয়ে যাচ্ছেন।';
+        else if(S.aboard.includes(0))line='পুরোনো ঘাট ডুবে গেছে। শাপলা স্কুলের আলোকিত উঁচু ঘাটে নিন। আসন খালি থাকলে সাঁকোপাড়ার প্রবীণকেও তুলতে পারেন।';
         else if(Math.hypot(x-PLACES.A.x,z-PLACES.A.z)<65){
           const dx=PLACES.A.x-x,dz=PLACES.A.z-z;
           line='ভোলার চর থেকে ডাক · '+(dx*Math.cos(heading)-dz*Math.sin(heading)>0?'ডানে':'বাঁয়ে')+' বাঁশের বারান্দায় আমরা দুজন। ধীরে ভিড়ুন।';
         }else line='ভোলার চরে দুইজন অপেক্ষায়। দক্ষিণের সরু খালে পথ কম। উত্তরের চওড়া পথে ভেলা ও বাঁকের স্রোত দেখুন।';
       }
-      transmit(speaker, line);
+      if(rainfall>.55)line+=' · সামনে বৃষ্টির পর্দা। বয়া দেখে ধীরে চলুন।';
+      if(mission===1 && boatMode){
+        const source=S.aboard.includes(0)?(Math.hypot(x-510,z+210)<38?'volunteer':!S.aboard.includes(3)?'elder':''):S.sheltered.includes(0)?'':'porch';
+        const place=source==='porch'?PLACES.A:source==='elder'?PLACES.B:PLACES.SCHOOL;
+        const dx=place.x-x,dz=place.z-z,d=Math.hypot(dx,dz);
+        if(source && d<48 && clock>=nextCall && !speech?.speaking){
+          const pan=(dx*Math.cos(heading)-dz*Math.sin(heading))/Math.max(1,d);
+          const words=source==='porch'?'মাঝি ভাই! এই দিকে! বারান্দায় আমরা দুইজন।':source==='elder'?'ধীরে আসুন। আমি ঘাটে আছি।':'দড়ি ধরেছি। সবাই একে একে উঠুন।';
+          callCaption=(pan>.15?'ডানে':pan<-.15?'বাঁয়ে':'সামনে')+' · '+words;
+          if(!muted)audio?.call(source,pan,.85-.012*d);
+          nextCall=clock+12+d*.1;callUntil=clock+3.4;
+        }
+        if(clock<callUntil){speaker='ঘাটের ডাক';line=callCaption;}
+      }
+      transmit(speaker,line,speaker==='ঘাটের ডাক');
       radio.hidden = false;
     }
     hold = ready && (keys.has('KeyE') || (pad.active && padInteract)) && !inp.operating ? hold + dt : 0;
@@ -5337,8 +5497,8 @@ export function startRelief(host: HTMLElement) {
         camera.lookAt(x, p.y + 1.2, z);
       }
     }
-    camera.position.x += shake * Math.sin(clock * 67);
-    camera.position.y += shake * 0.5 * Math.cos(clock * 54);
+    camera.position.x += (gentle.checked?0:shake) * Math.sin(clock * 67);
+    camera.position.y += (gentle.checked?0:shake) * 0.5 * Math.cos(clock * 54);
     camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z, clock));
     atmo?.update(camera, clock);
     water.follow(camera.position.x, camera.position.z);
@@ -5347,7 +5507,7 @@ export function startRelief(host: HTMLElement) {
       trolley = inp.operating ? cr.vz : 0;
     const tension = inp.operating && cr.lift ? cr.tension : 0;
     audio?.winch(hoist, trolley, tension);
-    if (pad.active) {
+    if (pad.active && !gentle.checked) {
       const moving = Math.min(1, Math.abs(speed) / (land ? 23 : 14));
       let bass = 0,
         texture = 0;
@@ -5382,8 +5542,8 @@ export function startRelief(host: HTMLElement) {
       land ? 0 : ctl === 'ferry' || ctl === 'ship' ? 2 : walk || ctl === 'heli' ? 3 : 4,
       speed,
       inp.throttle,
-      Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7),Math.hypot(x+153,z+349),Math.hypot(x-510,z+210)) / 125),
-      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4, exposure(x,z),
+      Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7),Math.hypot(x+153,z+349)+(S.sheltered.includes(0)?95:0),Math.hypot(x-510,z+210)) / 125),
+      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4, exposure(x,z),rainfall,
     );
     const sd = atmo ? atmo.sunDirection : new T.Vector3(0.5, 0.7, 0.4);
     sun.position.set(x + sd.x * 70, Math.max(24, sd.y * 70), z + sd.z * 70);
@@ -5647,6 +5807,7 @@ export function startRelief(host: HTMLElement) {
   if (new URLSearchParams(location.search).has('debug'))
     (window as any).__flood = {
       get: () => ({
+        slapCount,
         stage,
         ctl,
         heading,

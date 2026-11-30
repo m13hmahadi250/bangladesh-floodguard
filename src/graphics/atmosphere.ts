@@ -201,6 +201,11 @@ export class Atmosphere {
     });
   }
 
+  cloudFront(amount:number){
+    const look=LOOKS[this.look];
+    this.mat.uniforms.uCover.value=look.cloudCover+.20*amount;
+    this.sun.intensity=look.sunIntensity*(1-.28*amount);
+  }
   // Blend the sky and key light over the loaded return leg without traversing scene meshes.
   twilight(t:number){
     const a=LOOKS.day,b=LOOKS.dusk;

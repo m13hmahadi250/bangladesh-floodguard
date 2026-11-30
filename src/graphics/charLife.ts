@@ -9,9 +9,10 @@ export function addCharLife(scene:T.Scene){
     if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.84}));
     const mesh=new T.Mesh(geo,materials.get(color));mesh.scale.set(w,h,d);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
   }
+  const grazers:T.Group[]=[];
   for(let i=0;i<5;i++){
     const g=new T.Group(), goat=i%2===1, c=goat?0xd2bc96:0x794932;
-    const x=-151+i*3,z=-385-i*2;g.position.set(x,riverLand(x,z),z);scene.add(g);
+    const x=-151+i*3,z=-385-i*2;g.position.set(x,riverLand(x,z),z);scene.add(g);grazers.push(g);
     g.scale.setScalar(goat?.59:1);g.rotation.y=i*1.8;
     part(g,c,0,1.05,0,.46,.49,.95);
     for(const a of [-1,1])for(const b of [-1,1])part(g,c,a*.29,.44,b*.57,.085,.88,.085,pole);
@@ -31,10 +32,13 @@ export function addCharLife(scene:T.Scene){
   for(let i=0;i<9;i++){const log=part(raft,0xab8752,i*.23-.92,0,0,.13,4.6,.13,pole);log.rotation.x=Math.PI/2;}
   for(const z of [-1.6,1.6])part(raft,0x584433,0,.15,z,.05,2.2,.05,pole).rotation.z=Math.PI/2;
   part(raft,0xdca12d,0,.65,0,.09,1.25,.09,pole);
-  return {raft,update(t:number){
-    heads.forEach((h,i)=>h.rotation.x=.55+.33*Math.sin(t*.68+i));
-    ducks.forEach((d,i)=>d.position.set(-137+i*.7+Math.sin(t*.15+i),.13+.04*Math.sin(t+i),-345+Math.cos(t*.15+i)*1.5));
-    birds.forEach((b,i)=>{const a=t*.18+i;b.position.set(370+Math.sin(a)*12,10+i*.6,-345+Math.cos(a)*12);b.rotation.y=a+Math.PI/2;b.children.slice(1).forEach((w,j)=>w.rotation.z=(j?1:-1)*Math.sin(t*5+i)*.4);});
+  return {raft,update(t:number,x:number,z:number,low:boolean){
+    const near=Math.hypot(x+146,z+365)<(low?110:200);
+    const sky=Math.hypot(x-370,z+345)<(low?135:240);
+    grazers.forEach(g=>g.visible=near);ducks.forEach(g=>g.visible=near);birds.forEach(g=>g.visible=sky);
+    if(near)heads.forEach((h,i)=>h.rotation.x=.55+.33*Math.sin(t*.68+i));
+    if(near)ducks.forEach((d,i)=>d.position.set(-137+i*.7+Math.sin(t*.15+i),.13+.04*Math.sin(t+i),-345+Math.cos(t*.15+i)*1.5));
+    if(sky)birds.forEach((b,i)=>{const a=t*.18+i;b.position.set(370+Math.sin(a)*12,10+i*.6,-345+Math.cos(a)*12);b.rotation.y=a+Math.PI/2;b.children.slice(1).forEach((w,j)=>w.rotation.z=(j?1:-1)*Math.sin(t*5+i)*.4);});
     raft.position.set(37+Math.sin(t*.12)*11,.16+.06*Math.sin(t),-245);raft.rotation.y=.55;
   }};
 }
