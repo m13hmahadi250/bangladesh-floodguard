@@ -15,53 +15,72 @@ export class VesselFoam {
   private expires = 0;
 
   constructor(){
-    const g=new T.PlaneGeometry(2,2,2,4);
+    const g=new T.PlaneGeometry(2,2,12,6);
     g.setAttribute('anchor',this.anchor);g.setAttribute('motion',this.motion);g.setAttribute('shape',this.shape);
     const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{t:this.time},
       vertexShader:waveGLSL+`
       attribute vec4 anchor,motion,shape;
-      uniform float t; varying vec2 uvFoam; varying float opacity,seed;
+      uniform float t;
+      varying vec2 uvFoam,worldXZ;
+      varying float opacity,crest,face,isWave;
       void main(){
-        float age=t-anchor.w, progress=clamp(age/max(.01,motion.w),0.,1.);
+        float age=max(0.,t-anchor.w), progress=clamp(age/max(.01,motion.w),0.,1.);
         vec2 right=vec2(cos(anchor.z),-sin(anchor.z)), aft=vec2(-right.y,right.x);
-        vec2 p=anchor.xy+age*motion.xy +right*position.x*shape.x*(1.+progress*.65)
-                 +aft*position.y*shape.y;
-        float lift=shape.w*4.*progress*(1.-progress);
-        vec3 world=vec3(p.x,riverHeight(p,t)+.12+lift,p.y);
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-        uvFoam=position.xy; seed=anchor.w*3.7;
-        opacity=motion.z*(1.-smoothstep(.22,1.,progress))*step(0.,age);
+        float u=position.x, v=position.y;
+        isWave=step(.01,abs(shape.z));
+        float fade=1.-smoothstep(.12,1.,progress);
+        // A curved cross-section rises above the ambient surface. The steeper
+        // outer face and tapered ends give each diverging crest a visible silhouette.
+        float crossBand=u*sign(shape.z)-.13*cos(v*2.);
+        float envelope=1.-smoothstep(.43,1.,abs(v));
+        float ridge=exp(-crossBand*crossBand*(crossBand>0.?7.:3.));
+        crest=ridge*envelope;
+        face=clamp(crossBand*2.,-1.,1.);
+        vec2 p=anchor.xy+age*motion.xy+right*u*shape.x*(1.+progress*.8)+aft*v*shape.y;
+        float lift=mix(shape.w*4.*progress*(1.-progress),shape.w*crest*fade,isWave);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p.x,riverHeight(p,t)+.065+lift,p.y,1.);
+        uvFoam=position.xy;worldXZ=p;
+        opacity=motion.z*fade;
       }`,
       fragmentShader:`
-      varying vec2 uvFoam; varying float opacity,seed;
+      varying vec2 uvFoam,worldXZ;
+      varying float opacity,crest,face,isWave;
       void main(){
         vec2 p=uvFoam;
-        float fringe=sin(p.y*9.+seed)*.09+sin(p.y*17.-seed)*.04;
-        float edge=length(vec2(p.x+fringe,p.y));
-        float grain=.73+.27*sin(p.x*19.+p.y*12.+seed)*sin(p.y*17.-seed);
-        float a=opacity*(1.-smoothstep(.24,1.,edge))*grain;
+        float noise=.5+.25*sin(worldXZ.x*3.3+worldXZ.y*1.7)+.25*sin(worldXZ.y*5.3-worldXZ.x*2.8);
+        float a;
+        vec3 color;
+        if(isWave>.5){
+          float white=smoothstep(.74,1.,crest)*smoothstep(.42,.81,noise);
+          color=mix(vec3(.026,.16,.17),vec3(.22,.49,.44),smoothstep(-.75,.65,face));
+          color=mix(color,vec3(.83,.94,.88),white*.88);
+          a=opacity*smoothstep(.035,.65,crest);
+        }else{
+          a=opacity*(1.-smoothstep(.12,1.,length(p)))*(.2+.8*noise);
+          color=mix(vec3(.25,.51,.46),vec3(.84,.94,.88),noise);
+        }
         if(a<.015)discard;
-        gl_FragColor=vec4(.83,.96,.92,a);
+        gl_FragColor=vec4(color,a);
         #include <colorspace_fragment>
       }`});
     this.mesh=new T.InstancedMesh(g,m,this.slots);this.mesh.count=0;this.mesh.frustumCulled=false;this.mesh.renderOrder=4;this.mesh.visible=false;
   }
-  private emit(x:number,z:number,h:number,t:number,vx:number,vz:number,alpha:number,life:number,w:number,l:number,lift=0){
+  private emit(x:number,z:number,h:number,t:number,vx:number,vz:number,alpha:number,life:number,w:number,l:number,lift=0,side=0){
     const i=this.cursor++%this.slots;
     this.mesh.count=Math.min(this.cursor,this.slots);
-    this.anchor.setXYZW(i,x,z,h,t);this.motion.setXYZW(i,vx,vz,alpha,life);this.shape.setXYZW(i,w,l,0,lift);
+    this.anchor.setXYZW(i,x,z,h,t);this.motion.setXYZW(i,vx,vz,alpha,life);this.shape.setXYZW(i,w,l,side,lift);
     this.anchor.needsUpdate=this.motion.needsUpdate=this.shape.needsUpdate=true;
     this.expires=Math.max(this.expires,t+life);
   }
   trail(x:number,z:number,h:number,v:number,t:number,length:number,beam:number){
     if(Math.abs(v)<.4||t<this.next)return;
-    this.next=t+.09;
+    this.next=t+.14;
     if(v<0)h+=Math.PI;
     const k=Math.min(1,Math.abs(v)/8),s=Math.sin(h),c=Math.cos(h);
     for(const side of [-1,1]){
       const lateral=side*(.5+2.5*k+beam*.22);
-      this.emit(x-s*length*.66+c*side*beam,z-c*length*.66-s*side*beam,h-side*.23,t,
-        c*lateral+s*.4,-s*lateral+c*.4,.15+.78*k,3.8,beam*.23+.28,1.1+k*1.6);
+      this.emit(x-s*length*.66+c*side*beam,z-c*length*.66-s*side*beam,h+side*Math.atan2(Math.abs(lateral),Math.max(1,Math.abs(v))),t,
+        c*lateral+s*.4,-s*lateral+c*.4,.22+.64*k,4.6,beam*.35+.64,1.3+k*1.3,(.08+.48*k)*Math.min(1.65,.77+beam*.14),side);
     }
     this.emit(x+s*length,z+c*length,h,t,s*.35,c*.35,.12+.7*k,4.5,beam*.46+.22,1.25+k);
   }

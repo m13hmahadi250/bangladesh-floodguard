@@ -1,3 +1,4 @@
+import { RadioVoice } from './audio/radioVoice';
 import { RainFront } from './graphics/rainFront';
 import { VesselFoam } from './graphics/vesselFoam';
 import {vivaOverlay} from './graphics/vivaOverlay';
@@ -178,35 +179,31 @@ export function startRelief(host: HTMLElement) {
   el('op').append(radio);
   let nextCall=0,callUntil=0,callCaption='';
   let lastTransmission = '', riverEntryTime = -1;
-  let voiceEnabled=false;
-  const speech='speechSynthesis' in window ? window.speechSynthesis : undefined;
-  function speak(line:string){
-    const voice=speech?.getVoices().find(v=>v.lang.toLowerCase().startsWith('bn'));
-    if(!speech || !voice || !voiceEnabled || muted || paused) return;
-    speech.cancel();
-    const message=new SpeechSynthesisUtterance(line);
-    message.voice=voice; message.lang=voice.lang; speech.speak(message);
+  const voice = new RadioVoice(preferences.masterVolume);
+  let voiceEnabled=true;
+  try{voiceEnabled=localStorage.getItem('floodguard.radio')!=='off';}catch{}
+  const toggle=document.createElement('button');
+  const updateVoiceToggle=()=>{toggle.textContent=voiceEnabled?'Radio voice: On':'Radio voice: Off';toggle.setAttribute('aria-pressed',String(voiceEnabled));};
+  updateVoiceToggle();
+  el('op').querySelector('nav')!.append(toggle);
+  function replayCaption(){
+    if(started && !paused && !muted && voiceEnabled)voice.say(radio.lastElementChild?.textContent||'');
   }
-  if(speech){
-    speech.getVoices();
-    const toggle=document.createElement('button'); toggle.textContent='Radio voice: Off';
-    el('op').querySelector('nav')!.append(toggle);
-    toggle.onclick=()=>{
-      voiceEnabled=!voiceEnabled && speech.getVoices().some(v=>v.lang.toLowerCase().startsWith('bn'));
-      toggle.textContent=voiceEnabled?'Radio voice: On':speech.getVoices().some(v=>v.lang.toLowerCase().startsWith('bn'))?'Radio voice: Off':'বাংলা voice unavailable';
-      if(voiceEnabled)speak(radio.lastElementChild?.textContent||'');else speech.cancel();
-    };
-    window.addEventListener('pagehide',()=>speech.cancel());
-  }
+  toggle.onclick=()=>{
+    voiceEnabled=!voiceEnabled;
+    try{localStorage.setItem('floodguard.radio',voiceEnabled?'on':'off');}catch{}
+    updateVoiceToggle();
+    if(voiceEnabled)replayCaption();else voice.stop();
+  };
   // Reuse the subtitle nodes. Only new transmissions are announced to assistive technology.
   const transcript:string[]=[];
-  function transmit(speaker: string, line: string, localCall=false) {
+  function transmit(speaker: string, line: string) {
     const key = speaker + line;
     if (lastTransmission === key) return;
     lastTransmission = key;
     transcript.push(speaker+" · "+line);
     if(transcript.length>40)transcript.shift();
-    if(!localCall){if(voiceEnabled && !muted)audio?.duckRadio();speak(line);}
+    if(started && voiceEnabled && !paused && !muted){voice.say(line);}
     radio.hidden = false;
     radio.firstElementChild!.textContent = '◉  রেডিও  /  ' + speaker;
     radio.lastElementChild!.textContent = line;
@@ -1902,6 +1899,7 @@ export function startRelief(host: HTMLElement) {
     audio = expeditionSound(preferences.masterVolume);
     audio.active(!muted);
     audio.resume();
+    replayCaption();
     enterFullscreen(false);
     lock();
   }
@@ -1923,7 +1921,7 @@ export function startRelief(host: HTMLElement) {
   el('sound').textContent = muted ? 'Sound off' : 'Sound on';
   el('sound').onclick = () => {
     muted = !muted;
-    if(muted && voiceEnabled)speech?.cancel();
+    if(muted)voice.stop();else replayCaption();
     if (!muted) audio?.resume();
     audio?.active(!muted && !paused);
     el('sound').textContent = muted ? 'Sound off' : 'Sound on';
@@ -3358,6 +3356,7 @@ export function startRelief(host: HTMLElement) {
   function finishLevel() {
     if(practice){passDrill();return;}
     stage = 6;
+    if(voiceEnabled && !muted)voice.say(chapter.close);
     done = true;
     ctl = 'foot';
     const mins = Math.floor(elapsed / 60),
@@ -3709,7 +3708,7 @@ export function startRelief(host: HTMLElement) {
     if (done || !started) return;
     paused = !paused;
     if(paused)tow.hidden=ctl!=='boat' || !!practice;
-    if (paused) {clearTouch(); throttleWater=0; pad.feedback.stop(); if(voiceEnabled)speech?.cancel();}
+    if (paused) {clearTouch(); throttleWater=0; pad.feedback.stop(); voice.stop();}else replayCaption();
     audio?.active(!muted && !paused);
     if (paused) document.exitPointerLock?.();
     keys.clear();
@@ -4700,7 +4699,6 @@ export function startRelief(host: HTMLElement) {
       renderer.render(scene, camera);
       return;
     }
-    if(stage>=2 && mission===1)audio?.preloadCalls();
     elapsed += dt;
     clock += dt;
     hitAge += dt;
@@ -5276,7 +5274,7 @@ export function startRelief(host: HTMLElement) {
         line = level.closedRoad && z>BYP.min && z<BYP.z1+45 ? 'ঝড়ে মূল রাস্তার পিচ ভেঙেছে। সামনে গতি কমান। পাশের পথ ধরে গেলে চিকিৎসার সরঞ্জাম কম ধাক্কা খাবে।' : depotMessages[t.label] || chapter.call;
       } else if (stage === 1) {
         line = inspection < inspections.length
-          ? 'ঘাট ছাড়ার আগে ' + inspections[inspection].label + ' থেকে ছাড়পত্র নিন। বোঝাই ট্রাক ওপারে পৌঁছানো দরকার।'
+          ? 'ঘাট ছাড়ার আগে ' + ({'Clinic seal check':'ক্লিনিকের সিল পরীক্ষা কেন্দ্র','Launch strap check':'লঞ্চের বাঁধন পরীক্ষা কেন্দ্র','Pallet strap check':'প্যালেটের বাঁধন পরীক্ষা কেন্দ্র','Radio clearance':'রেডিও চৌকি'}[inspections[inspection].label] || inspections[inspection].label) + ' থেকে ছাড়পত্র নিন। বোঝাই ট্রাক ওপারে পৌঁছানো দরকার।'
           : 'এখানেই পাকা পথ শেষ। লঞ্চ আর সরঞ্জাম ট্রাকেই রাখুন। ট্রাকটা ফেরিতে তুললে ওপারের ক্রেন সব একসঙ্গে পাবে।';
       } else if (stage === 2) {
         line = onDeck ? 'ট্রাক পার্ক হয়েছে। এবার নেমে সামনের কনসোলে আসুন। ট্রাকসহ ফেরিটা আপনাকেই ওপারে নিতে হবে।'
@@ -5316,16 +5314,16 @@ export function startRelief(host: HTMLElement) {
         const source=S.aboard.includes(0)?(Math.hypot(x-510,z+210)<38?'volunteer':!S.aboard.includes(3)?'elder':''):S.sheltered.includes(0)?'':'porch';
         const place=source==='porch'?PLACES.A:source==='elder'?PLACES.B:PLACES.SCHOOL;
         const dx=place.x-x,dz=place.z-z,d=Math.hypot(dx,dz);
-        if(source && d<48 && clock>=nextCall && !speech?.speaking){
+        if(source && d<48 && clock>=nextCall && voice.player.paused){
           const pan=(dx*Math.cos(heading)-dz*Math.sin(heading))/Math.max(1,d);
           const words=source==='porch'?'মাঝি ভাই! এই দিকে! বারান্দায় আমরা দুইজন।':source==='elder'?'ধীরে আসুন। আমি ঘাটে আছি।':'দড়ি ধরেছি। সবাই একে একে উঠুন।';
           callCaption=(pan>.15?'ডানে':pan<-.15?'বাঁয়ে':'সামনে')+' · '+words;
-          if(!muted)audio?.call(source,pan,.85-.012*d);
+          // The full directional caption now plays on the shared radio channel.
           nextCall=clock+12+d*.1;callUntil=clock+3.4;
         }
-        if(clock<callUntil){speaker='ঘাটের ডাক';line=callCaption;}
+        if(clock<callUntil || (lastTransmission==='ঘাটের ডাক'+callCaption && !voice.player.paused)){speaker='ঘাটের ডাক';line=callCaption;}
       }
-      transmit(speaker,line,speaker==='ঘাটের ডাক');
+      transmit(speaker,line);
       radio.hidden = false;
     }
     hold = ready && (keys.has('KeyE') || (pad.active && padInteract)) && !inp.operating ? hold + dt : 0;
@@ -5543,7 +5541,7 @@ export function startRelief(host: HTMLElement) {
       speed,
       inp.throttle,
       Math.max(0, 1 - Math.min(Math.hypot(x + 19, z - 54), Math.hypot(x - 146, z + 7),Math.hypot(x+153,z+349)+(S.sheltered.includes(0)?95:0),Math.hypot(x-510,z+210)) / 125),
-      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4, exposure(x,z),rainfall,
+      pass*pass, trafficSpeed, trafficPan, .108*x+.078*z-1.08*clock+.4, exposure(x,z),rainfall,!voice.player.paused,
     );
     const sd = atmo ? atmo.sunDirection : new T.Vector3(0.5, 0.7, 0.4);
     sun.position.set(x + sd.x * 70, Math.max(24, sd.y * 70), z + sd.z * 70);

@@ -451,3 +451,9 @@ before_*/after_* তুলনা, এবং ট্রেলার পার্�
    হেলিকপ্টারে gust, translational lift, ground effect, weathervane ও ধীর collective।
 ৫) কোড: relief.ts-এ আর্কিটেকচার-কমেন্ট, প্রধান ফাংশনের ব্যাখ্যা; নতুন মডিউলে বিস্তারিত কমেন্ট; এই গাইড।
 ================================================================================================================================
+
+v27 · Mission radio and bow waves
+src/audio/radioVoice.ts / RadioVoice.say — প্রতিটি নতুন ক্যাপশনের লেখা দিয়ে স্থানীয় বাংলা অডিও খুঁজে চালায়। ঝড়ের সতর্কতা যুক্ত হলে সেটি পরের ক্লিপ। “The caption itself selects the recording.”
+src/relief.ts / transmit — ছয়টি মিশনের সংলাপ, বিরতি, মিউট ও ঘাটের ডাক একই প্লেয়ার ব্যবহার করে। src/audio/radioLines.json maps exact text to public/assets/audio/radio/*.mp3.
+src/graphics/vesselFoam.ts / VesselFoam — নৌকার দুই পাশে চলমান উঁচু ঢালের ওপর কেবল চূড়ায় ফেনা ফুটে ওঠে। “The vertex shader raises a track of curved crests while the fragment shader shades the face and breaks up the foam.”
+Audio production: scripts/render_radio.py renders original dialogue offline with Meta MMS Bengali VITS (facebook/mms-tts-ben, CC BY-NC 4.0; ONNX conversion PRAMSSS/mms-tts-bengali-webgpu). Model weights are not bundled. Synthesized Bangla voice with radio-band filtering; prepared for this noncommercial CG lab project.
