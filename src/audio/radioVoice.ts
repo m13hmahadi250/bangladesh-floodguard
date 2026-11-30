@@ -2,7 +2,7 @@
 // a second sentence to any dispatch, so play those two recordings in sequence.
 import manifest from './radioLines.json';
 const recordings: Record<string,string> = manifest;
-const weather = 'সামনে বৃষ্টির পর্দা। বয়া দেখে ধীরে চলুন।';
+const weather = 'সামনে ভারী বৃষ্টি! বয়া দেখে আস্তে চলুন।';
 export class RadioVoice {
   readonly player = new Audio();
   private sequence = 0;
