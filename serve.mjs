@@ -15,6 +15,7 @@ const types = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.gltf': 'model/gltf+json',
+  '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
   '.woff2': 'font/woff2',
