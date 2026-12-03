@@ -1440,8 +1440,8 @@ export function startRelief(host: HTMLElement) {
     water.reflection.material.uniforms.waterColor.value.setHex(L.water);
     water.reflection.material.uniforms.sunColor.value.setHex(name === 'dusk' ? 0xffb27a : 0xfff0d2);
     water.reflection.material.uniforms.sunDirection.value.copy(atmo!.sunDirection);
-    if (name === 'dusk') water.setPalette(0x14304d, 0x28557d, 0xc2b6d8);
-    else water.setPalette(0x1c3f35, 0x2e5e4e, 0x9fc8d4);
+    if (name === 'dusk') water.setPalette(0x776f56, 0x998362, 0xe5c3a2);
+    else water.setPalette(0x887e5e, 0xaa956b, 0xe0d9bd);
     rig.setHeadlights(name === 'dusk');
     glows.forEach((g) => {
       g.visible = name === 'dusk';
@@ -3907,7 +3907,7 @@ export function startRelief(host: HTMLElement) {
   };
   let resolutionScale=1, sampleSeconds=0, sampleFrames=0;
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? .8 : 2)*resolutionScale);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2)*resolutionScale);
     const {width,height}=op.getBoundingClientRect();
     renderer.setSize(width,height);
     camera.aspect = width / Math.max(1,height);

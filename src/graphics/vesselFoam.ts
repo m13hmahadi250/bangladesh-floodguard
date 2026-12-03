@@ -52,12 +52,12 @@ export class VesselFoam {
         vec3 color;
         if(isWave>.5){
           float white=smoothstep(.74,1.,crest)*smoothstep(.42,.81,noise);
-          color=mix(vec3(.026,.16,.17),vec3(.22,.49,.44),smoothstep(-.75,.65,face));
+          color=mix(vec3(.17,.14,.08),vec3(.47,.40,.26),smoothstep(-.75,.65,face));
           color=mix(color,vec3(.83,.94,.88),white*.88);
           a=opacity*smoothstep(.035,.65,crest);
         }else{
           a=opacity*(1.-smoothstep(.12,1.,length(p)))*(.2+.8*noise);
-          color=mix(vec3(.25,.51,.46),vec3(.84,.94,.88),noise);
+          color=mix(vec3(.46,.39,.27),vec3(.84,.94,.88),noise);
         }
         if(a<.015)discard;
         gl_FragColor=vec4(color,a);

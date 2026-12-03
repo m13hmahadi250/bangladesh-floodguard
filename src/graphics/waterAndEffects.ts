@@ -88,9 +88,9 @@ export class FloodWaterSurface {
   private normalMapUniform: { value: THREE.Texture };
   private flowSpeedUniform = { value: 1.0 };
   private originUniform = { value: new THREE.Vector2(0, 0) };
-  private deepUniform = { value: new THREE.Color(0.013, 0.073, 0.08) };
-  private midUniform = { value: new THREE.Color(0.032, 0.15, 0.14) };
-  private glintUniform = { value: new THREE.Color(0.56, 0.8, 0.84) };
+  private deepUniform = { value: new THREE.Color(0.23, 0.20, 0.12) };
+  private midUniform = { value: new THREE.Color(0.36, 0.29, 0.17) };
+  private glintUniform = { value: new THREE.Color(0.82, 0.77, 0.62) };
 
   constructor(quality: 'Low' | 'Medium' | 'High', waterNormalTex?: THREE.Texture) {
     const segments = quality === 'Low' ? 48 : quality === 'Medium' ? 96 : 144;
@@ -108,7 +108,7 @@ export class FloodWaterSurface {
       waterNormals: initialNormal,
       sunDirection: new THREE.Vector3(0.6, 0.82, 0.55).normalize(),
       sunColor: 0xffe1ab,
-      waterColor: 0x205750,
+      waterColor: 0x96865e,
       distortionScale: 2.4,
       fog: true,
     });
@@ -134,10 +134,10 @@ export class FloodWaterSurface {
     // Inland floodwater carries silt. Preserve its body colour even at grazing angles.
     this.reflection.material.fragmentShader = this.reflection.material.fragmentShader.replace(
       'vec3 outgoingLight = albedo;',
-      'vec3 outgoingLight = mix(waterColor * mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(worldPosition.xz)*.76) * (0.82 + 0.28 * surfaceNormal.y), albedo, 0.18 + 0.40 * reflectance);',
+      'vec3 outgoingLight = mix(waterColor * mix(vec3(1.22,1.04,.83),vec3(.91,1.,1.02),riverExposure(worldPosition.xz)*.76) * (0.82 + 0.28 * surfaceNormal.y), albedo, 0.12 + 0.27 * reflectance);',
     );
     this.material = new THREE.MeshStandardMaterial({
-      color: 0x1a6870,
+      color: 0x98865d,
       roughness: 0.2,
       metalness: 0.12,
       envMapIntensity: 0.68,
@@ -192,10 +192,10 @@ export class FloodWaterSurface {
         vec3 nB = texture2D(uWaterNormalMap, uvB).rgb * 2.0 - 1.0;
         vec3 rippleN = normalize(vec3((nA.xy + nB.xy) * 0.65, 1.0));
 
-        // Rich blue-green inland floodwater palette with subtle muddy-shallows variation
+        // Silt-bearing inland floodwater palette with subtle muddy-shallows variation
         vec3 deepWater = uDeep;
         vec3 midWater = uMid;
-        vec3 shallowSilt = vec3(0.075, 0.12, 0.08);
+        vec3 shallowSilt = vec3(0.34, 0.25, 0.14);
         vec3 skyGlint = uGlint;
 
         float waveMix = smoothstep(-0.08, 0.06, vWaveHeight + rippleN.x * 0.04);
@@ -207,7 +207,7 @@ export class FloodWaterSurface {
 
         // Fresnel-inspired grazing angle & wave-crest sheen
         float crestHighlight = smoothstep(0.32, 0.78, rippleN.x + rippleN.y + vWaveHeight * 4.5);
-        diffuseColor.rgb = mix(baseCol, skyGlint, crestHighlight * 0.30)*mix(vec3(1.22,1.04,.83),vec3(.81,1.,1.18),riverExposure(vWorldPos.xz)*.76);
+        diffuseColor.rgb = mix(baseCol, skyGlint, crestHighlight * 0.30)*mix(vec3(1.22,1.04,.83),vec3(.91,1.,1.02),riverExposure(vWorldPos.xz)*.76);
         `,
       );
 
@@ -249,9 +249,9 @@ export class FloodWaterSurface {
 
   /** Palette for the Low-quality surface (the High surface takes waterColor from the reflection uniforms). */
   public setPalette(deep: number, mid: number, glint: number): void {
-    this.deepUniform.value.setHex(deep).convertSRGBToLinear();
-    this.midUniform.value.setHex(mid).convertSRGBToLinear();
-    this.glintUniform.value.setHex(glint).convertSRGBToLinear();
+    this.deepUniform.value.setHex(deep);
+    this.midUniform.value.setHex(mid);
+    this.glintUniform.value.setHex(glint);
   }
 
   /** Re-centre both surfaces under the player in coarse steps so the wave pattern stays world-anchored. */
@@ -265,7 +265,7 @@ export class FloodWaterSurface {
     this.originUniform.value.set(cx, cz);
   }
 
-  // Use surveyed bank elevation for a turbid edge, turquoise shallows and a thin wash line.
+  // Use surveyed bank elevation for a turbid edge, suspended sediment and a thin wash line.
   // Apply to both shaders only in the campaign, which owns this atlas.
   setDepthChart(chart: THREE.DataTexture){
     const declarations=`uniform sampler2D depthChart;
@@ -273,10 +273,10 @@ export class FloodWaterSurface {
       vec2 uv=(p-vec2(-416.,-904.))/vec2(1152.,824.);
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return base;
       float shoal=texture2D(depthChart,uv).r;
-      float clear=smoothstep(.22,.75,shoal)*(1.-smoothstep(.78,.98,shoal));
+      float sediment=smoothstep(.20,.89,shoal);
       float light=.5+.5*sin(p.x*.8+t*.92+sin(p.y*.86-t));
-      vec3 col=mix(base,vec3(.035,.31,.26),clear*.46);
-      col+=vec3(.035,.06,.045)*clear*pow(light,5.);
+      vec3 col=mix(base,vec3(.42,.32,.19),sediment*.54);
+      col+=vec3(.044,.036,.021)*sediment*pow(light,5.);
       float shore=smoothstep(.83,.96,shoal)*(1.-smoothstep(.96,1.,shoal));
       return mix(col,vec3(.68,.73,.55),shore*(.28+.20*light));
     }`;

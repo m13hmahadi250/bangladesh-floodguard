@@ -647,7 +647,7 @@ export class FloodRescueSceneManager {
     const reflection = this.waterSurface.reflection.material.uniforms;
     reflection.sunDirection.value.copy(this.sunLight.position).normalize();
     reflection.sunColor.value.setHex(this.blueHour ? 0xb3cbff : 0xffe1ba);
-    reflection.waterColor.value.setHex(this.blueHour ? 0x234468 : 0x357d77);
+    reflection.waterColor.value.setHex(this.blueHour ? 0x88765d : 0xa49470);
     this.scene.traverse((node) => {
       const mat = (node as THREE.Mesh).material;
       if (mat instanceof THREE.MeshStandardMaterial && mat.name === 'Shelter glass') {
