@@ -4342,13 +4342,13 @@ export function startRelief(host: HTMLElement) {
   let footLift=0, footVy=0, jumpHeld=false, footFacing=0;
   function step(h:number){
     if(cruising && ctl==='foot' && stage===2){
-      const local=deckPoint(player.position.x,player.position.z).clone();
+      const oldX=ferry.position.x,oldZ=ferry.position.z;
       const cameraHeading=heading, input={...inp},lift=footLift,vertical=footVy,held=jumpHeld;
       ctl='ferry';vehicle=ferry;heading=ferry.rotation.y;speed=cruiseSpeed;lat=yawV=0;
       Object.assign(inp,{turn:0,throttle:0,space:false});
       simulate(h);
       cruiseSpeed=speed;ferry.rotation.y=heading;
-      local.y=player.position.y-ferry.position.y;player.position.copy(ferry.localToWorld(local));
+      player.position.x+=ferry.position.x-oldX;player.position.z+=ferry.position.z-oldZ;
       ctl='foot';vehicle=player;heading=cameraHeading;speed=lat=0;
       footLift=lift;footVy=vertical;jumpHeld=held;Object.assign(inp,input);
     }
