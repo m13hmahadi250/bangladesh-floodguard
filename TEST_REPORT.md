@@ -14,3 +14,7 @@ A fresh dependency installation with npm ci succeeded. TypeScript and the Vite p
 To repeat the crane and render checks, build the game, install Python Playwright and Chromium, then run python tests/release_smoke.py --crane from the project root. CHROME_BIN selects an existing browser executable. GAME_DIST selects a baseline build directory.
 
 The stage checks use scripted jumps. Manual controller tests, dialogue listening, mobile thermal testing and complete objective-by-objective playthroughs are outside these verified results.
+
+## Ferry ghat regression
+
+The Chromium test in tests/ghat_boarding.py passed for missions 1 through 6. A steering controller followed the bend from z=130 onto the ferry. Each truck also crossed the previously blocked line at three lateral offsets. Separate runs verified continued horizontal movement and falling height, water contact, recovery, and driving from the far ferry onto the quay. The carrier crane release smoke check and TypeScript production build passed. These are scripted manoeuvres.

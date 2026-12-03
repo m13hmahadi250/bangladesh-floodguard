@@ -54,6 +54,7 @@ import { chapters, airCalls, riverCalls, depotMessages } from './story';
 import { dressGhat } from './graphics/ghat';
 import { loadSaveData } from './storage/saveSystem';
 import { ferryDetails, mooredLaunch } from './graphics/portVessels';
+import {approachOffset, westBankX, rampCentre, rampWidth, landingSupport} from './world/westLanding';
 import {roadSection, craneRate, pierContact} from './world/shoreHandling';
 import { Controller } from './controller';
 import { addMud, roadRise } from './roadSurface';
@@ -125,9 +126,9 @@ const ROAD_STYLES: RoadStyle[] = [
 ];
 const STYLE_ID = (() => { const q = Number(new URLSearchParams(location.search).get('campaign')); return Number.isInteger(q) && q >= 1 && q <= 6 ? q : 1; })();
 const ROAD_STYLE = ROAD_STYLES[STYLE_ID - 1];
-const GHAT_X = -660; // West-bank terminal; road, ramp, boarding tests and chart share this origin.
+const GHAT_X = westBankX; // West-bank terminal; road, ramp, boarding tests and chart share this origin.
 const roadX = (z: number) =>
-  GHAT_X + (z < 120 ? 0 : ROAD_STYLE.curves[0] * (1 - Math.cos((z - 120) / ROAD_STYLE.curves[1])) + ROAD_STYLE.curves[2] * (1 - Math.cos((z - 120) / ROAD_STYLE.curves[3])));
+  GHAT_X + (z < 126 ? approachOffset(z) : ROAD_STYLE.curves[0] * (1 - Math.cos((z - 126) / ROAD_STYLE.curves[1])) + ROAD_STYLE.curves[2] * (1 - Math.cos((z - 126) / ROAD_STYLE.curves[3])));
 const query = Number(new URLSearchParams(location.search).get('campaign'));
 const mission = Number.isInteger(query) && query >= 1 && query <= 6 ? query : 1;
 const level = levelOf(mission);
@@ -421,7 +422,16 @@ export function startRelief(host: HTMLElement) {
     scene.add(m);
   }
   embank(2 * ROAD_HALF + 6, 1.15, 4.5, new T.MeshStandardMaterial({ color: ROAD_STYLE.shoulder, roughness: 1, side: T.DoubleSide }));
-  ribbon(2 * ROAD_HALF, 1.3, road);
+  ribbon(2 * ROAD_HALF, 1.3, road, roadX, 126);
+  const gravel = new T.MeshStandardMaterial({color:0x987e5b, roughness:.93});
+  gravel.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 trackPosition;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrackPosition=position.xz;');
+    shader.fragmentShader = 'varying vec2 trackPosition;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 cell=floor(trackPosition*6.);
+      float grain=fract(sin(dot(cell,vec2(17.3,41.7)))*4375.);
+      diffuseColor.rgb*=mix(mix(.82,1.14,grain),.98,smoothstep(.25,1.,length(fwidth(trackPosition*6.))));`);
+  };
+  ribbon(2 * ROAD_HALF, 1.3, gravel, roadX,21,126);
   if (level.bypass) {
     embank(
       2 * ROAD_HALF + 6,
@@ -437,10 +447,10 @@ export function startRelief(host: HTMLElement) {
   // ---- road markings, median, poles and lamps — different for each road style ------------------------------------------------
   {
     const white = new T.MeshBasicMaterial({ color: 0xf1efe6 }), yellow = new T.MeshBasicMaterial({ color: 0xe9c43a });
-    const line = (off: number, w: number, mat: T.Material, h = 1.318) => ribbon(w, h, mat, (z: number) => roadX(z) + off);
+    const line = (off: number, w: number, mat: T.Material, h = 1.318) => ribbon(w, h, mat, (z: number) => roadX(z) + off,126);
     const dashes = (off: number, mat: T.Material, len = 3.5, gap = 12) => {
-      const n = Math.floor((startZ + 10) / gap), inst = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.015, len), mat, n), o = new T.Object3D();
-      for (let i = 0; i < n; i++) { const z = 27 + i * gap; o.position.set(roadX(z) + off, 1.318+roadRise(z,mission), z); o.rotation.y = Math.atan((roadX(z + 1) - roadX(z - 1)) / 2); o.updateMatrix(); inst.setMatrixAt(i, o.matrix); }
+      const n = Math.floor((startZ - 90) / gap), inst = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.015, len), mat, n), o = new T.Object3D();
+      for (let i = 0; i < n; i++) { const z = 127 + i * gap; o.position.set(roadX(z) + off, 1.318+roadRise(z,mission), z); o.rotation.y = Math.atan((roadX(z + 1) - roadX(z - 1)) / 2); o.updateMatrix(); inst.setMatrixAt(i, o.matrix); }
       scene.add(inst);
     };
     const m = ROAD_STYLE.marks, h = ROAD_HALF;
@@ -807,6 +817,21 @@ export function startRelief(host: HTMLElement) {
   mooredLaunch(scene,GHAT_X-32,9,'এম ভি সন্ধ্যা',0x316a68);
   mooredLaunch(scene,GHAT_X-50,13,'এম ভি কীর্তনখোলা',0x934c45);
   const harbour = dressGhat(scene, ferry, FERRY_HALF, roadX, startZ, mission);
+  const boardingObstacles=[...harbour.obstacles];
+  const ferryObstacles:typeof boardingObstacles=[];
+  // Use the installed fittings' dimensions from portVessels and dressGhat.
+  function deckFitting(x:number,z:number,w:number,d:number,name:string){
+    ferryObstacles.push({name,minx:DOCK.ferryX-z-d/2,maxx:DOCK.ferryX-z+d/2,minz:DOCK.ferryZ+x-w/2,maxz:DOCK.ferryZ+x+w/2});
+    boardingObstacles.push({name,minx:GHAT_X+x-w/2,maxx:GHAT_X+x+w/2,minz:FERRY_Z0+z-d/2,maxz:FERRY_Z0+z+d/2});
+  }
+  for(const side of [-1,1]){
+    deckFitting(side*6.88,0,.13,2*FERRY_HALF-3,'deck rail');
+    for(const end of [-1,1])deckFitting(side*3.05,end*(FERRY_HALF-.65),.24,.32,'ramp tower');
+    for(const z of [-FERRY_HALF*.66,0,FERRY_HALF*.66])
+      deckFitting(-3.65+side*1.24,z,.13,.13,'passenger gallery post');
+  }
+  deckFitting(-1.9,bowZ+3.05,2,2.6,'wheelhouse');
+  deckFitting(4.18,-FERRY_HALF*.28+6.5,1.16,9.1,'stairs');
   let traffic: ReturnType<typeof harbour> = [];
   const bowRamp = new T.Group();
   bowRamp.position.set(0, 1.16, bowZ);
@@ -814,14 +839,14 @@ export function startRelief(host: HTMLElement) {
   bowRamp.rotation.x = 1.05;
   box(bowRamp, 0, 0, -1.25, 4.7, 0.14, 2.5, metal, 0.04);
   for (let k = 0; k < 5; k++) box(bowRamp, 0, 0.09, -0.35 - k * 0.45, 4.4, 0.03, 0.07, black);
-  const ramp = box(scene, GHAT_X + 0.4, 1.14, 22.4, 4.7, 0.16, 5.6, metal, 0.05);
+  const ramp = box(scene, rampCentre, 1.14, 22.4, rampWidth, 0.16, 5.6, metal, 0.05);
   ramp.rotation.x = -0.035;
   {
     const sl = level.trailer ? 19 : EXT_BED ? 12 : 6.4,
       sc = level.trailer ? PARK_REL + 6.3 : EXT_BED ? PARK_REL + 3.2 : 0.7;
     for (const x of [-1.04, 2.04]) box(ferry, x, 1.16, sc, 0.12, 0.027, sl, orange);
   }
-  for (let z = 20.2; z < 25; z += 0.5) box(scene, GHAT_X + 0.4, 1.25 + (z - 22) * 0.035, z, 4.45, 0.035, 0.075, metal);
+  for (let z = 20.2; z < 25; z += 0.5) box(scene, GHAT_X + 0.4, 1.25 + (z - 22) * 0.035, z, rampWidth-.25, 0.035, 0.075, metal);
   const helm = box(ferry, -2.12, 1.7, bowZ + 5.17, 0.8, 1, 0.54, green, 0.08);
   box(helm, 0, 0.52, 0.05, 0.48, 0.08, 0.26, orange);
   let onDeck = false,
@@ -2109,6 +2134,17 @@ export function startRelief(host: HTMLElement) {
   // ================================================================= trailer, deck and bay checks
   let tr: TrailerState | undefined = trailerRig ? initTrailer(0, 0, 0) : undefined;
   let immersion=0, lastSafeZ=startZ, lastSafeX=roadX(startZ),lastSafeHeading=0;
+  const fall={vx:0,vz:0,vy:0,y:0,tilt:0,wet:false};
+  function enterWater(x:number,z:number,h:number){
+    immersion=h;
+    fall.vx=(x-truck.position.x)/h;
+    fall.vz=(z-truck.position.z)/h;
+    fall.vy=0;
+    fall.y=truck.position.y;
+    fall.tilt=Math.sign(fall.vx*Math.cos(heading)-fall.vz*Math.sin(heading))*.19;
+    fall.wet=false;
+    truck.position.x=x;truck.position.z=z;
+  }
   function nearestRoad(x:number,z:number){
     const main=roadX(z),alt=bypassX(z);
     return level.bypass && z>BYP.z0 && z<BYP.z1 && Math.abs(x-alt)<Math.abs(x-main) ? alt:main;
@@ -2116,6 +2152,7 @@ export function startRelief(host: HTMLElement) {
   const truckGroundY = (x: number, z: number) =>
     z > 25.2 ? 1.34+roadRise(z,mission) : z < 19.6 ? 1.17 : 1.17 + 0.17 * T.MathUtils.smoothstep(z, 19.6, 25.2);
   function placeTruck(x: number, z: number, h: number) {
+    lat=yawRate=curSteer=0;
     truck.position.set(x, truckGroundY(x, z), z);
     heading = h;
     truck.rotation.set(0, h, 0);
@@ -2176,20 +2213,13 @@ export function startRelief(host: HTMLElement) {
     if (tr && Math.abs(foldAngle(heading, tr)) > 0.48) return 'Straighten the tractor and trailer a little';
     return null;
   }
-  const dockRegionOk = (c: V2[]) => {
-    const A = DOCK.apron,
-      deck = {
-        minx: DOCK.ferryX - FERRY_HALF - 1,
-        maxx: 73,
-        minz: DOCK.ferryZ - 4.95,
-        maxz: DOCK.ferryZ + 4.95,
-      };
-    return c.every(
-      ([x, z]) =>
-        (x >= A.minx && x <= A.maxx && z >= A.minz && z <= A.maxz) ||
-        (x >= deck.minx && x <= deck.maxx && z >= deck.minz && z <= deck.maxz),
-    );
-  };
+  function eastSupport(x:number,z:number){
+    const a=DOCK.apron;
+    if(x>=a.minx && x<=a.maxx && z>=a.minz && z<=a.maxz)return true;
+    const along=x-DOCK.ferryX,side=z-DOCK.ferryZ;
+    return (Math.abs(along)<=FERRY_HALF && Math.abs(side)<=6.9) ||
+      (along>=FERRY_HALF-.1 && along<=FERRY_HALF+3.55 && Math.abs(side)<=2.35);
+  }
   const rectOf = (o: Obstacle) => ({ minx: o.minx, maxx: o.maxx, minz: o.minz, maxz: o.maxz });
   /** First thing the rig (truck and trailer) is touching at the dock, or null. */
   function dockBlock(h: number): { name: string; nx: number; nz: number } | null {
@@ -2197,7 +2227,9 @@ export function startRelief(host: HTMLElement) {
       cs = [truckCorners(p.x, p.z, h, EXT_BED ? 8.7 : RIG.truckBack)];
     if (tr) cs.push(trailerCorners(tr));
     for (const c of cs) {
-      if (!dockRegionOk(c)) return { name: 'the quay edge', nx: -Math.sin(h) * -1, nz: -Math.cos(h) * -1 };
+      for (const o of ferryObstacles) {
+        if (obbOverlapsRect(c,o)) return {name:o.name,nx:Math.sin(h),nz:Math.cos(h)};
+      }
       for (const o of dockObstacles) {
         if (obbOverlapsRect(c, rectOf(o))) {
           const cx = (o.minx + o.maxx) / 2,
@@ -3362,6 +3394,7 @@ export function startRelief(host: HTMLElement) {
     vehicle = truck;
     player.visible = false;
     speed = 0;
+    lastSafeX=truck.position.x;lastSafeZ=truck.position.z;lastSafeHeading=heading;
     dockPhase = 1;
     saveCkpt();
   }
@@ -4299,14 +4332,30 @@ export function startRelief(host: HTMLElement) {
     if(land && transfers.length){speed=lat=yawV=0;return;}
     if(land && immersion>0){
       immersion+=h;
-      if(immersion>=1.25){
+      const drag=Math.exp(-(fall.wet?1.9:.08)*h);
+      fall.vx*=drag;fall.vz*=drag;
+      fall.vy+= (fall.wet?(-.8-fall.y)*6-fall.vy*3.8:-9.81)*h;
+      fall.y+=fall.vy*h;
+      const p=truck.position,oldX=p.x,oldZ=p.z;
+      p.x+=fall.vx*h;p.z+=fall.vz*h;p.y=fall.y;
+      if(tr){
+        const hitch=hitchPoint(p.x,p.z,heading);
+        stepTrailer(tr,p.x-oldX,p.z-oldZ,...hitch);
+        syncTrailer();
+      }
+      if(!fall.wet && fall.y<=sampleWaterHeight(p.x,p.z,water.time)+.12){
+        fall.wet=true;
+        vesselFoam.splash(p.x,p.z,heading,water.time,Math.min(2,.65+Math.hypot(fall.vx,fall.vz)/14),!low);
+        hitAge=0;bump(.55);if(!muted)audio?.hit(.55);
+      }
+      if(immersion>=3.2){
         placeTruck(lastSafeX,lastSafeZ,lastSafeHeading);
         speed=lat=yawV=yawRate=curSteer=0;snapCam=true;immersion=0;
         failMsg='Recovered to the road · cargo secured';hitAge=0;
       }
       return;
     }
-    const soft = land && stage <= 1 && (muddy(vehicle.position.x, vehicle.position.z) ||
+    const soft = land && stage <= 1 && ((vehicle.position.z>=25 && vehicle.position.z<126) || muddy(vehicle.position.x, vehicle.position.z) ||
       Math.abs(vehicle.position.x-nearestRoad(vehicle.position.x,vehicle.position.z))>ROAD_HALF);
     const grip = (soft ? 0.64 : 1)*(1-.17*rainfall);
     if (soft) speed *= Math.exp(-0.19 * h);
@@ -4411,31 +4460,31 @@ export function startRelief(host: HTMLElement) {
       z = p.z + (-Math.cos(heading) * speed - Math.sin(heading) * lat + flow.z) * h;
     if (land) {
       if (stage <= 1) {
-        const deckStop = FERRY_Z0 - FERRY_HALF + RIG.truckFront + 0.15;
-        z = T.MathUtils.clamp(z, stage === 1 ? deckStop : 24, startZ + 10);
-        if (stage === 1 && z <= deckStop && speed > 0) speed = 0;
-        if (z < 25) {
-          if (p.z >= 25 && (x < GHAT_X - .65 || x > GHAT_X + 1.05)) {
-            z = 25.02;
-            impact(0, 1, false);
-          } else x = T.MathUtils.clamp(x, GHAT_X - .65, GHAT_X + 1.05);
+        z = Math.min(z, startZ + 10);
+        if (z < 21 && !landingSupport(x,z,FERRY_HALF,FERRY_Z0)) {
+          enterWater(x,z,h);
+          return;
         }
         for (const other of traffic) {
-          if (!other.g.visible || Math.abs(x - other.g.position.x) > 2.15 || Math.abs(z - other.z) > other.length * 0.5 + 2.85)
-            continue;
-          const oldDist = Math.abs(p.z - other.z),
-            newDist = Math.abs(z - other.z);
-          if (newDist < oldDist) {
+          const dx=x-other.g.position.x,dz=z-other.z;
+          if(!other.g.visible || Math.abs(dx)>15 || Math.abs(dz)>18)continue;
+          const cosine=Math.cos(other.g.rotation.y),sine=Math.sin(other.g.rotation.y);
+          const corners=truckCorners(x,z,heading,EXT_BED?8.7:RIG.truckBack).map(([wx,wz]):V2=>{
+            const u=wx-other.g.position.x,v=wz-other.z;
+            return [cosine*u-sine*v,sine*u+cosine*v];
+          });
+          if(obbOverlapsRect(corners,{minx:-other.width/2,maxx:other.width/2,minz:-other.length/2,maxz:other.length/2}) &&
+              dx*(x-p.x)+dz*(z-p.z)<0){
             if (hitAge > 0.4 && Math.abs(speed) > 1) {
               bump(1);
               hitAge = 0;
             }
-            z = p.z;
+            x=p.x;z=p.z;
             speed *= Math.exp(-9 * h);
             failMsg = 'Traffic ahead';
           }
         }
-        if (z >= 25) {
+        if (z >= 21) {
           const cs = [roadX(z)];
           if (level.bypass && z > BYP.z0 && z < BYP.z1) cs.push(bypassX(z));
           let center = cs[0];
@@ -4447,11 +4496,11 @@ export function startRelief(host: HTMLElement) {
             lastSafeX=center;lastSafeZ=z;
             lastSafeHeading=Math.atan2(nearestRoad(x,z+1)-nearestRoad(x,z-1),2);
           }
-          if(section.water && !pads.some(q=>Math.hypot(x-q.x,z-q.z)<17)){
-            immersion=h;truck.position.x=x;truck.position.z=z;
-            speed=lat=0;hitAge=0;bump(.68);
-            ring.position.set(x,.2,z);ring.visible=true;
-            if(!muted)audio?.hit(.55);
+          const side=Math.sign(x-center);
+          const outward=side*((x-p.x)-(nearestRoad(x,z)-nearestRoad(p.x,p.z)))/h;
+          const leftLip=outward>5 && Math.abs(x-center)>ROAD_HALF+3;
+          if((section.water || leftLip) && !harbour.onQuay(x,z) && !pads.some(q=>Math.hypot(x-q.x,z-q.z)<17)){
+            enterWater(x,z,h);
             return;
           }
         }
@@ -4574,6 +4623,9 @@ export function startRelief(host: HTMLElement) {
         aground = true;
       }
     }
+    if(land && stage===3 && dockPhase>=1 && !eastSupport(x,z)){
+      enterWater(x,z,h);return;
+    }
     p.x = x;
     p.z = z;
     // articulated trailer: follow the hitch, then test the whole rig
@@ -4588,6 +4640,17 @@ export function startRelief(host: HTMLElement) {
         Object.assign(tr, prev.tr);
         speed *= 0.3;
         failMsg = 'Jack-knifed: pull forward to straighten the rig';
+      }
+    }
+    if(land && stage<=1 && p.z<143){
+      const cab=truckCorners(p.x,p.z,heading,EXT_BED?8.7:RIG.truckBack);
+      const trailer=tr?trailerCorners(tr):null;
+      const obstacle=boardingObstacles.find(o=>obbOverlapsRect(cab,o)||(trailer && obbOverlapsRect(trailer,o)));
+      if(obstacle){
+        p.x=prev.x;p.z=prev.z;heading=prev.h;
+        if(tr && prev.tr)Object.assign(tr,prev.tr);
+        if(hitAge>.45 && Math.abs(speed)>1){hitAge=0;bump(.5);}
+        speed=lat=yawRate=0;failMsg='Contact with '+obstacle.name;
       }
     }
     if (land && stage === 3 && dockPhase >= 1) {
@@ -4738,7 +4801,7 @@ export function startRelief(host: HTMLElement) {
     clock += dt;
     hitAge += dt;
     animateLoading(dt);
-    if(!low && immersion>0)wake.spawnAtBoat(truck.position.x,truck.position.z,heading,6,dt,'High');
+    if(!low && immersion>0 && fall.wet)wake.spawnAtBoat(truck.position.x,truck.position.z,heading,6,dt,'High');
     receptionArm.rotation.z=1.08+.18*Math.sin(clock*2.2);
     traffic = harbour(dt, clock, vehicle.position, ctl === 'truck' && stage <= 1, level.closedRoad, bypassX);
     shake *= Math.exp(-6 * dt);
@@ -4883,12 +4946,16 @@ export function startRelief(host: HTMLElement) {
         truckGroundY(x, z) + Math.sin(clock * 38) * 0.0035 * Math.min(1, Math.abs(speed) / 12);
       if(stage<=1 && z>25){
         const surface=roadSection(Math.abs(x-nearestRoad(x,z)),ROAD_HALF);
-        if(surface.mud)truck.position.y=surface.height;
+        if(surface.mud && !harbour.onQuay(x,z))truck.position.y=surface.height;
         if(muddy(x,z)){
           truck.position.y += .045*Math.sin(z*1.8)+.026*Math.sin(x*2.4+z*.83);
           truck.rotation.z += .018*Math.sin(z*.91+x);
         }
-        if(immersion>0){truck.position.y=-.27-.48*Math.min(1,immersion);truck.rotation.x=.15*Math.min(1,immersion*3);}
+      }
+      if(immersion>0){
+        truck.position.y=fall.y;
+        truck.rotation.x=.17*Math.min(1,immersion*2);
+        truck.rotation.z=fall.tilt*Math.min(1,immersion*2);
       }
       const braking = inp.space || (inp.throttle < 0 && speed > 0.5);
       rig.setBrake(braking);
@@ -5842,7 +5909,7 @@ export function startRelief(host: HTMLElement) {
   if (new URLSearchParams(location.search).has('debug'))
     (window as any).__flood = {
       get: () => ({
-        slapCount,
+        immersion, splashContact:fall.wet, slapCount,
         stage,
         ctl,
         heading,

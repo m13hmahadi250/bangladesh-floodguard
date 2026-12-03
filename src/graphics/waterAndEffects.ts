@@ -288,6 +288,15 @@ export class FloodWaterSurface {
   setDepthChart(chart: THREE.DataTexture){
     const declarations=`uniform sampler2D depthChart;
     vec3 shoreTint(vec3 base,vec2 p,float t){
+      vec2 outlet=p-vec2(-668.,19.7);
+      float downstream=-outlet.y;
+      if(downstream>0. && downstream<30. && abs(outlet.x)<8.){
+        float w=.65+.16*downstream;
+        float eddy=sin(downstream*1.9-t*2.4+.65*sin(outlet.x*2.+t));
+        float silt=exp(-downstream*.103-outlet.x*outlet.x/(w*w));
+        base=mix(base,vec3(.32,.235,.135),silt*.65);
+        base+=vec3(.17,.16,.125)*silt*smoothstep(.57,.98,eddy);
+      }
       vec2 uv=(p-vec2(-416.,-904.))/vec2(1152.,824.);
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return base;
       float shoal=texture2D(depthChart,uv).r;

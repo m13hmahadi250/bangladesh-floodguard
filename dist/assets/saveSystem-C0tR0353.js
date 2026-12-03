@@ -153,6 +153,15 @@ return .18+smoothstep(${ut.calm}.,${ut.blend}.,d)*(.25+.85*smoothstep(${ut.river
         normal = normalize(mat3(viewMatrix) * normalize(vec3((wn1.x+wn2.x)*.24,1.,(wn1.y+wn2.y)*.24)));
         `)},this.mesh=new N(n,this.material),this.mesh.receiveShadow=!0,this.mesh.position.y=0,this.setQuality(e)}setQuality(e){this.reflection.visible=e!==`Low`,this.mesh.visible=!this.reflection.visible}setWaterNormalTexture(e,t=!1){e.wrapS=x,e.wrapT=x,this.normalMapUniform.value=e,this.reflection.material.uniforms.normalSampler.value=e,this.flowSpeedUniform.value=t?1.55:1,this.material.needsUpdate=!0}setCurrentFlowMultiplier(e){this.flowSpeedUniform.value=e}setPalette(e,t,n){this.deepUniform.value.setHex(e),this.midUniform.value.setHex(t),this.glintUniform.value.setHex(n)}follow(e,t,n=12){let r=Math.round(e/n)*n,i=Math.round(t/n)*n;this.mesh.position.x=r,this.mesh.position.z=i,this.reflection.position.x=r,this.reflection.position.z=i,this.originUniform.value.set(r,i)}setDepthChart(e){let t=`uniform sampler2D depthChart;
     vec3 shoreTint(vec3 base,vec2 p,float t){
+      vec2 outlet=p-vec2(-668.,19.7);
+      float downstream=-outlet.y;
+      if(downstream>0. && downstream<30. && abs(outlet.x)<8.){
+        float w=.65+.16*downstream;
+        float eddy=sin(downstream*1.9-t*2.4+.65*sin(outlet.x*2.+t));
+        float silt=exp(-downstream*.103-outlet.x*outlet.x/(w*w));
+        base=mix(base,vec3(.32,.235,.135),silt*.65);
+        base+=vec3(.17,.16,.125)*silt*smoothstep(.57,.98,eddy);
+      }
       vec2 uv=(p-vec2(-416.,-904.))/vec2(1152.,824.);
       if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return base;
       float shoal=texture2D(depthChart,uv).r;

@@ -50,6 +50,12 @@ function sign(parent: T.Group, name: string) {
   parent.add(q);
 }
 export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (z: number) => number, roadEnd:number, level=1) {
+  const obstacles:{name:string,minx:number,maxx:number,minz:number,maxz:number}[]=[];
+  function footprint(mesh:T.Object3D,name:string){
+    mesh.updateWorldMatrix(true,false);
+    const b=new T.Box3().setFromObject(mesh);
+    obstacles.push({name,minx:b.min.x,maxx:b.max.x,minz:b.min.z,maxz:b.max.z});
+  }
   const outfits = ['saree', 'tupi_kurta', 'salwar', 'lungi_shirt'] as const;
   const colours = [0xa55562, 0xddd4ac, 0x307e78, 0x5279a1, 0x977e46, 0x814586];
   const walkers: {
@@ -91,8 +97,10 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
       const shop = new T.Group();
       shop.position.x = i * 7.2;
       quay.add(shop);
-      part(shop, 0, 1.25, -0.35, 5.5, 2.5, 3.5, plank);
-      part(shop, 0, 0.94, 1.85, 5.4, 1.1, 0.9, ivory);
+      const wall=part(shop, 0, 1.25, -0.35, 5.5, 2.5, 3.5, plank);
+      if(x<0)footprint(wall,name);
+      const counter=part(shop, 0, 0.94, 1.85, 5.4, 1.1, 0.9, ivory);
+      if(x<0)footprint(counter,name);
       part(shop, 0, 2.75, 0.4, 6, 0.14, 4.8, tin);
       const fabric = mat(colours[(seed + i) % 6]);
       for (let k = 0; k < 8; k++)
@@ -107,8 +115,24 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
   // The inland terminal occupies the raised back edge, outside the vehicle turning area.
   part(scene, 151, -1.25, -3, 100, 4.7, 32, mat(0x7d7651));
   stalls(134, -9, 0, ['ঘাটের চা', 'নদীর বাজার', 'ফেরির টিকিট', 'মুদির দোকান'], 0);
-  part(scene, roadX(0)-19, -1.25, 62, 36, 4.7, 64, mat(0x827755));
-  stalls(roadX(0)-19, 50, -Math.PI / 2, ['চা ও নাশতা', 'টিকিট ঘর', 'ফলের দোকান'], 6);
+  const west=roadX(0);
+  const quays=[{x:west-18,z:53,w:34,d:62},{x:west+35,z:91,w:28,d:46}];
+  for(const q of quays)part(scene,q.x,-1.25,q.z,q.w,4.7,q.d,mat(0x887755));
+  stalls(west-20,66,Math.PI/2,['চা ও নাশতা','ফেরির টিকিট','মুদির দোকান','ভাতের হোটেল'],6);
+  stalls(west+38,74,-Math.PI/2,['ডাব ও ফল','পানের দোকান','মাছের আড়ত'],3);
+  // Masonry steps lead down to the water beside the landing.
+  for(let i=0;i<8;i++)
+    part(scene,west-15,1.08-i*.16,22-i*.48,6,.34,.55,tin);
+  const bamboo=mat(0x998358);
+  for(const side of [-1,1])for(const z of [32,40,50]){
+    const post=part(scene,roadX(z)+side*(6+(z-32)*.15),1.98,z,.14,1.4,.14,bamboo);
+    part(scene,post.position.x,2.55,z,.19,.16,.19,ivory);
+  }
+  // The outfall drains the market quay into the river. Its mouth shares the water shader's source.
+  const pipe=new T.Mesh(new T.CylinderGeometry(.48,.48,2.6,20,1,true),mat(0x7d7565));
+  pipe.rotation.x=Math.PI/2;pipe.position.set(west-8,.37,21);scene.add(pipe);
+  const mouth=new T.Mesh(new T.CircleGeometry(.44,24),dark);
+  mouth.rotation.y=Math.PI;mouth.position.set(west-8,.37,19.74);scene.add(mouth);
   const length = half * 1.32,
     deckY = 3.75;
   part(ferry, -3.65, deckY, 0, 2.75, 0.23, length, ivory);
@@ -164,9 +188,9 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
       part(g, sx * w * 0.35, 1, -l / 2 - 0.03, 0.28, 0.18, 0.06, ivory);
     }
     scene.add(g);
-    return { g, dir: i % 2 ? 1 : -1, z: 110 + i * (roadEnd-180)/(6+level), pace:8, v: 8 + (i % 5), length: l };
+    return { g, dir: i % 2 ? 1 : -1, z: 110 + i * (roadEnd-180)/(6+level), pace:8, v: 8 + (i % 5), length: l, width:w };
   });
-  return function update(
+  function update(
     dt: number,
     time: number,
     player: T.Vector3,
@@ -205,5 +229,6 @@ export function dressGhat(scene: T.Scene, ferry: T.Group, half: number, roadX: (
       a.g.visible = Math.abs(player.z - a.z) < 425;
     }
     return traffic;
-  };
+  }
+  return Object.assign(update,{obstacles,onQuay:(x:number,z:number)=>quays.some(q=>Math.abs(x-q.x)<=q.w/2 && Math.abs(z-q.z)<=q.d/2)});
 }

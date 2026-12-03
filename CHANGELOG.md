@@ -8,3 +8,7 @@ Based on the six-mission River release at 86d1e73. The previous build is availab
 - Connected gusts to boat drift, flight and rainfall. Wet road surfaces affect driving grip.
 - Fixed crane travel and lowering at carrier contact. Returning a boat to its truck restores its original attachment.
 - Added persistent graphics, audio and control-guide settings, optional adaptive resolution, and a retry path for campaign loading.
+
+## Ferry ghat
+
+Replaced the west landing's forced lane clamp, curved the final approach through a gravel market road, and widened the steel ramp. Vehicle footprints test visible fittings and shop fronts. Trucks carry momentum off the road or quay, splash down and recover. See [the landing and master-brief review](docs/GHAT_REVIEW.md).
