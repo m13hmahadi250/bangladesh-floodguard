@@ -55,6 +55,10 @@ export function ferryDetails(ferry:T.Group,half:number){
   // Starboard companionway climbs from the vehicle deck to the pilothouse.
   for(let i=0;i<24;i++)block(g,4.18,1.28+i*.244,bridgeZ+11-i*.39,1.16,.12,.47,white);
   for(const x of [3.62,4.74])rod(g,new T.Vector3(x,2.26,bridgeZ+11),new T.Vector3(x,7.91,bridgeZ+2.03),.045,green);
+  // Port-side companionway connects the bridge promenade to the observation roof.
+  for(let i=0;i<12;i++)block(g,-4.97,7.12+i*.216,bridgeZ+2.12-i*.34,1.03,.12,.41,white);
+  block(g,-4.86,9.46,bridgeZ-1.7,1.28,.15,.84,green);
+  rod(g,new T.Vector3(-5.49,8.06,bridgeZ+2.12),new T.Vector3(-5.49,10.46,bridgeZ-1.62),.04,white);
   const mast=new T.Vector3(0,bridgeY+5.5,bridgeZ);
   rod(g,new T.Vector3(0,bridgeY+2.31,bridgeZ),mast,.065,white);
   block(g,.57,bridgeY+5.04,bridgeZ,1.1,.61,.045,green);

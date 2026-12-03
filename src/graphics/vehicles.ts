@@ -65,7 +65,7 @@ export function createTruck(longBed = false): TruckRig {
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb9c4c2, roughness: 0.24, metalness: 0.9 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x1c1e20, roughness: 0.92, metalness: 0 });
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x1d3a47,
+    transparent:true,opacity:.26,depthWrite:false,color: 0x79afbd,
     roughness: 0.06,
     metalness: 0.1,
     transmission: 0,
@@ -130,9 +130,7 @@ export function createTruck(longBed = false): TruckRig {
     [-2.65, 2.2],
     [-2.5, 2.44],
     [-1.95, 2.48],
-    [-1.5, 3.3],
-    [-1.0, 3.34],
-    [-0.85, 3.2],
+    [-0.85, 2.48],
     [-0.85, 1.05],
   ];
   prof.moveTo(P[0][0], P[0][1]);
@@ -156,6 +154,15 @@ export function createTruck(longBed = false): TruckRig {
   const thirdAxle = new THREE.Group();
   root.add(thirdAxle);
 
+  // The upper cabin is hollow so the driver is visible through both panes.
+  add(rb(2.34,.11,.89,.04),paint,0,3.33,-1.33);
+  add(rb(2.24,.84,.08,.025),paint,0,2.89,-.89);
+  for(const side of [-1,1]){
+    add(rb(.075,.99,.09,.015),rubber,side*1.09,2.88,-1.73).rotation.x=.487;
+    add(rb(.085,.86,.085,.015),paint,side*1.09,2.89,-.96);
+  }
+  add(rb(2.12,.12,.34,.025),rubber,0,2.48,-1.82);
+  add(new THREE.TorusGeometry(.19,.022,8,24),rubber,.52,2.54,-1.69).rotation.x=-.6;
   // windshield
   const ws = add(new THREE.BoxGeometry(2.05, 0.98, 0.03), glass, 0, 2.88, -1.73);
   ws.rotation.x = 0.487;

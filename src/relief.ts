@@ -54,6 +54,7 @@ import { chapters, airCalls, riverCalls, depotMessages } from './story';
 import { dressGhat } from './graphics/ghat';
 import { loadSaveData } from './storage/saveSystem';
 import { ferryDetails, mooredLaunch } from './graphics/portVessels';
+import {deckFloor} from './world/ferryDeck';
 import {approachOffset, westBankX, rampCentre, rampWidth, landingSupport} from './world/westLanding';
 import {roadSection, craneRate, pierContact} from './world/shoreHandling';
 import { Controller } from './controller';
@@ -859,6 +860,9 @@ export function startRelief(host: HTMLElement) {
     box(scene, sx, 3.52, stop.z, 0.8, 0.66, 0.2, orange, 0.08);
   }
 
+  const cabDriver=createVillagerCharacterMesh('lungi_shirt',0x3e737d,0xc99844);
+  setVillagerPostureAndVest(cabDriver,true,false);
+  cabDriver.scale.setScalar(.79);cabDriver.position.set(.52,1.86,-1.35);cabDriver.rotation.y=Math.PI;truck.add(cabDriver);
   const player = createVillagerCharacterMesh('lungi_shirt', 0x127987, 0xf9a43d, true, false, true);
   player.visible = false;
   scene.add(player);
@@ -3035,7 +3039,7 @@ export function startRelief(host: HTMLElement) {
       heading = 0;
       stage = 2;
     } else if (stage === 2) {
-      onDeck = false;
+      cruising=false;engineLever=0;onDeck = false;
       ferry.position.set(DOCK.ferryX, 0, DOCK.ferryZ);
       ferry.rotation.y = DOCK.heading;
       bowRamp.rotation.x = -0.02;
@@ -3824,6 +3828,7 @@ export function startRelief(host: HTMLElement) {
     if (paused) return;
     if (e.code === 'KeyL' && !e.repeat && atmo) setLook(atmo.look === 'day' ? 'dusk' : 'day');
     if (e.code === 'KeyM' && !e.repeat) el('sound').click();
+    if(e.code==='KeyF' && !e.repeat && ctl==='ferry' && stage===2)leaveHelm();
     if(e.code==='KeyR'&&!e.repeat)refloat();
     if (e.code === 'KeyR' && !e.repeat && stage === 4) craneReset();
     if (e.code === 'KeyQ' && !e.repeat && stage === 4 && cr.mode && !cr.lift) cr.mode = false;
@@ -4252,10 +4257,25 @@ export function startRelief(host: HTMLElement) {
   const FIX = 1 / 120,
     flow = { x: 0, z: 0 };
   let accum = 0;
+  const deckProbe=new T.Vector3();
+  function deckPoint(x:number,z:number){
+    return ferry.worldToLocal(deckProbe.set(x,ferry.position.y,z));
+  }
+  let engineLever=0, cruiseSpeed=0, cruising=false;
+  function leaveHelm(){
+    cruiseSpeed=speed;ferry.rotation.y=heading;cruising=true;onDeck=true;
+    player.position.copy(ferryLocal(-2.12,1.16,bowZ+5.9));
+    ctl='foot';vehicle=player;player.visible=true;speed=lat=yawV=0;
+  }
   const footOk = (x: number, z: number) => {
     const r = { minx: x - 0.35, maxx: x + 0.35, minz: z - 0.35, maxz: z + 0.35 };
-    if (stage === 2 && onDeck)
-      return x >= GHAT_X - 4.85 && x <= GHAT_X - 1.75 && z >= FERRY_Z0 + bowZ + 5.6 && z <= FERRY_Z0 + sternZ - 0.5;
+    if(stage===2 || stage===3){
+      const local=deckPoint(x,z);
+      if(Math.abs(local.x)<6.9 && Math.abs(local.z)<FERRY_HALF){
+        return deckFloor(local.x,local.z,FERRY_HALF,player.position.y-footLift)!==null;
+      }
+      if(stage===2)return false;
+    }
     const A = DOCK.apron,
       fx = DOCK.ferryX - FERRY_HALF - 1,
       fz = DOCK.ferryZ;
@@ -4318,7 +4338,23 @@ export function startRelief(host: HTMLElement) {
     heading = heli.yaw;
   }
   // Advance one 1/120-second campaign physics step. Integrate controls, then resolve collisions before publishing position.
-  function step(h: number) {
+  // পায়ে চলার সময় ক্যামেরার দিক ও চরিত্রের মুখ আলাদা রাখা হয়।
+  let footLift=0, footVy=0, jumpHeld=false, footFacing=0;
+  function step(h:number){
+    if(cruising && ctl==='foot' && stage===2){
+      const local=deckPoint(player.position.x,player.position.z).clone();
+      const cameraHeading=heading, input={...inp},lift=footLift,vertical=footVy,held=jumpHeld;
+      ctl='ferry';vehicle=ferry;heading=ferry.rotation.y;speed=cruiseSpeed;lat=yawV=0;
+      Object.assign(inp,{turn:0,throttle:0,space:false});
+      simulate(h);
+      cruiseSpeed=speed;ferry.rotation.y=heading;
+      local.y=player.position.y-ferry.position.y;player.position.copy(ferry.localToWorld(local));
+      ctl='foot';vehicle=player;heading=cameraHeading;speed=lat=0;
+      footLift=lift;footVy=vertical;jumpHeld=held;Object.assign(inp,input);
+    }
+    simulate(h);
+  }
+  function simulate(h: number) {
     if (ctl === 'heli') {
       heliStep(h);
       return;
@@ -4327,8 +4363,10 @@ export function startRelief(host: HTMLElement) {
       land = ctl === 'truck',
       ferryMode = ctl === 'ferry' || ctl === 'ship',
       boatMode = ctl === 'boat';
+    if(!walk){footLift=footVy=0;jumpHeld=false;}
     if(lastWaterControl!==ctl){lastWaterControl=ctl;throttleWater=hop=0;grounded=sliding=false;}
-    if(boatMode||ferryMode)throttleWater=T.MathUtils.damp(throttleWater,inp.throttle,boatMode?2.8:ctl==='ship'?.48:.68,h);
+    if(ctl==="ferry"){engineLever=T.MathUtils.clamp(engineLever+inp.throttle*h*.55,-.4,1);if(inp.space)engineLever=0;throttleWater=engineLever;}
+    else if(boatMode||ferryMode)throttleWater=T.MathUtils.damp(throttleWater,inp.throttle,boatMode?2.8:ctl==='ship'?.48:.68,h);
     if(land && transfers.length){speed=lat=yawV=0;return;}
     if(land && immersion>0){
       immersion+=h;
@@ -4412,9 +4450,17 @@ export function startRelief(host: HTMLElement) {
     const p = vehicle.position,
       prev = { x: p.x, z: p.z, h: heading, sp: speed, tr: tr ? { ...tr } : undefined };
     if (walk) {
-      heading += (inp.operating ? 0 : inp.turn) * h * 2.7;
+      // একই সঙ্গে দুই কী চাপলেও তির্যক পথে গতি যেন না বাড়ে।
+      const scale=(keys.has("ShiftLeft")||keys.has("ShiftRight")?5.4:3.1)/Math.max(1,Math.hypot(inp.turn,inp.throttle));
+      speed=inp.operating?0:inp.throttle*scale;
+      lat=inp.operating?0:-inp.turn*scale;
+      // একবার চাপলে একবার লাফ। মাটির উচ্চতা ধরে রেখে মাধ্যাকর্ষণে নামি।
+      if(inp.space && !jumpHeld && footLift===0 && !inp.operating)footVy=4.8;
+      jumpHeld=inp.space;
+      const nextLift=Math.max(0,footLift+(footVy-9.81*h*.5)*h);
+      vehicle.position.y+=nextLift-footLift;
+      footVy=nextLift>0?footVy-9.81*h:0;footLift=nextLift;
       yawRate = 0;
-      lat = 0;
     } else if (land) {
       const v = Math.abs(speed),
         sa = (1.48 * grip * inp.turn * TS.steer[fleetTruck]) / (1 + (v / 7.4) ** 2);
@@ -4458,6 +4504,12 @@ export function startRelief(host: HTMLElement) {
     }
     let x = p.x + (-Math.sin(heading) * speed + Math.cos(heading) * lat + flow.x) * h,
       z = p.z + (-Math.cos(heading) * speed - Math.sin(heading) * lat + flow.z) * h;
+    if(walk){
+      const angle=heading+((document.pointerLockElement || pad.active)?yaw:0);
+      x=p.x+(-Math.sin(angle)*speed+Math.cos(angle)*lat)*h;
+      z=p.z+(-Math.cos(angle)*speed-Math.sin(angle)*lat)*h;
+      if(Math.hypot(speed,lat)>.01)footFacing=Math.atan2(x-p.x,z-p.z);
+    }
     if (land) {
       if (stage <= 1) {
         z = Math.min(z, startZ + 10);
@@ -4513,6 +4565,10 @@ export function startRelief(host: HTMLElement) {
           x = p.x;
           z = p.z;
         }
+      }
+      if(stage===2 || stage===3){
+        const q=deckPoint(x,z),height=deckFloor(q.x,q.z,FERRY_HALF,p.y-footLift);
+        if(height!==null)p.y=height+footLift;
       }
     } else {
       const r = ferryMode ? (ctl === 'ship' ? 9 : 3.3) : 1.4 * level.boatScale,
@@ -4901,19 +4957,19 @@ export function startRelief(host: HTMLElement) {
       ferry.rotation.y = heading;
     } else if (ctl === 'ship' && shipRig) {
       shipRig.root.rotation.y = heading;
-    } else if (walk) vehicle.rotation.y = heading + Math.PI;
+    } else if (walk) vehicle.rotation.y += wrapPi(footFacing-vehicle.rotation.y)*(1-Math.exp(-14*dt));
     else if (land) truck.rotation.y = heading;
     else if (boatMode) boat.root.rotation.y = heading;
     if (walk) {
-      stride += Math.abs(speed) * dt * 2.4;
-      const sw = Math.sin(stride) * Math.min(1, Math.abs(speed));
+      stride += Math.hypot(speed,lat) * dt * 2.4;
+      const sw = Math.sin(stride) * Math.min(1, Math.hypot(speed,lat)) * (footLift>.05?.22:1);
       legs.forEach((leg, i) => {
-        if (leg) leg.rotation.x = (i ? 1 : -1) * sw * 0.48;
+        if (leg) leg.rotation.x = (i ? 1 : -1) * sw * .58 + footLift*.28;
       });
       if (arms[0]) arms[0].rotation.x = sw * 0.8;
       if (arms[1]) arms[1].rotation.x = -sw * 0.8;
       if (upper)
-        upper.position.y = torsoY + Math.abs(Math.sin(stride)) * 0.035 * Math.min(1, Math.abs(speed));
+        upper.position.y = torsoY + Math.abs(Math.sin(stride)) * 0.035 * Math.min(1, Math.hypot(speed,lat));
     }
     if (land) {
       const spinStep = (speed * dt) / 0.56;
@@ -5069,18 +5125,17 @@ export function startRelief(host: HTMLElement) {
     } else if (stage === 2) {
       if (onDeck) {
         t = {
-          x: GHAT_X - 2.12,
-          z: FERRY_Z0 + bowZ + 5.9,
+          x: ferryLocal(-2.12,1.16,bowZ+5.9).x,
+          z: ferryLocal(-2.12,1.16,bowZ+5.9).z,
           label: 'Ferry console',
           task: 'Walk to the ferry console at the bow and hold E to start the engine.',
         };
-        ready = d2(t.x, t.z) < 1.6;
+        ready = d2(t.x, t.z) < 1.6 && player.position.y<2;
         onComplete = () => {
           onDeck = false;
           ctl = 'ferry';
           vehicle = ferry;
-          heading = 0;
-          speed = 0;
+          heading=ferry.rotation.y;speed=cruising?cruiseSpeed:0;cruising=false;
           player.visible = false;
           audio?.success();
         };
@@ -5089,7 +5144,7 @@ export function startRelief(host: HTMLElement) {
         t = {
           ...gate,
           label: 'Channel gate ' + (channelGate + 1),
-          task: 'Cross between the buoys · gate ' + (channelGate + 1) + '/' + gateCount,
+          task: 'W/S throttle · F leave helm · gate ' + (channelGate + 1) + '/' + gateCount,
         };
         const halfWidth = 10.45;
         // Project the buoy line and the ferry hull on all four separating axes.
