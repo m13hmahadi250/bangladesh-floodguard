@@ -47,16 +47,17 @@ export class VesselFoam {
       varying float opacity,crest,face,isWave;
       void main(){
         vec2 p=uvFoam;
+        float bubbles=.5+.5*sin(worldXZ.x*15.+sin(worldXZ.y*11.))*cos(worldXZ.y*17.);
         float noise=.5+.25*sin(worldXZ.x*3.3+worldXZ.y*1.7)+.25*sin(worldXZ.y*5.3-worldXZ.x*2.8);
         float a;
         vec3 color;
         if(isWave>.5){
           float white=smoothstep(.74,1.,crest)*smoothstep(.42,.81,noise);
           color=mix(vec3(.17,.14,.08),vec3(.47,.40,.26),smoothstep(-.75,.65,face));
-          color=mix(color,vec3(.83,.94,.88),white*.88);
+          color=mix(color,vec3(.83,.94,.88),white*(.73+.26*bubbles));
           a=opacity*smoothstep(.035,.65,crest);
         }else{
-          a=opacity*(1.-smoothstep(.12,1.,length(p)))*(.2+.8*noise);
+          a=opacity*(1.-smoothstep(.12,1.,length(p)))*(.28+.59*noise+.13*bubbles);
           color=mix(vec3(.46,.39,.27),vec3(.84,.94,.88),noise);
         }
         if(a<.015)discard;

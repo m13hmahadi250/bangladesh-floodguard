@@ -123,3 +123,8 @@ html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.men
 .viva-meter{position:absolute;top:22%;left:8px;white-space:pre-line;background:#11382ee8;color:#fff3cd;padding:6px 9px;font:12px/1.4 monospace;pointer-events:none}
 
 .context-recovery{position:absolute;inset:0;z-index:99;display:grid;align-content:center;justify-items:center;background:#132c32;color:#fff5d8;text-align:center;padding:2rem}.context-recovery button{padding:.65rem 1rem}
+
+.fleet-display{position:absolute;z-index:120;right:1rem;top:5.6rem;width:min(20rem,92vw);box-sizing:border-box;padding:1.1rem;background:#102b2cee;color:#f4f1dc;border:1px solid #73877a;border-radius:.65rem;box-shadow:0 12px 36px #08151866;font:15px/1.5 system-ui,sans-serif}
+.fleet-display[hidden]{display:none}.fleet-display label{display:flex;align-items:center;gap:.7rem;margin:.65rem 0}.fleet-display select,.fleet-display button{background:#e7e2c9;color:#183636;padding:.3rem .7rem;border-radius:.3rem}.fleet-display input{accent-color:#dda65f}
+
+.fleet-display{max-height:calc(100dvh - 6.5rem);overflow:auto}.fleet-display input[type=range]{min-width:3rem;flex:1}

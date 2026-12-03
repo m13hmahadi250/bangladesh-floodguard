@@ -112,6 +112,24 @@ export class FloodWaterSurface {
       distortionScale: 2.4,
       fog: true,
     });
+    // Reuse the last mirror image for one frame during slow camera motion.
+    // The surface waves still animate each frame. Turns and camera cuts refresh immediately.
+    const renderMirror = this.reflection.onBeforeRender.bind(this.reflection);
+    const lastEye = new THREE.Vector3();
+    const lastRotation = new THREE.Quaternion();
+    let canReuse = false;
+    this.reflection.onBeforeRender = (...args) => {
+      const camera = args[2];
+      if (canReuse && camera.position.distanceToSquared(lastEye) < 0.09 &&
+          lastRotation.angleTo(camera.quaternion) < 0.006) {
+        canReuse = false;
+        return;
+      }
+      renderMirror(...args);
+      lastEye.copy(camera.position);
+      lastRotation.copy(camera.quaternion);
+      canReuse = true;
+    };
     // Water.js projects reflected light from world positions. Displace those same vertices
     // before projection so the reflection, skyline silhouette and boat share one river surface.
     const reflective = this.reflection.material;

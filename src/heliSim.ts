@@ -7,6 +7,7 @@
  * forward = (-sin yaw, -cos yaw). Simple keyboard control: climb/descend sets a vertical speed, forward/back tilts the
  * disc, yaw turns the nose. With no input the aircraft holds its altitude and bleeds speed off (hover assist).
  */
+import {windEast,windNorth} from './world/monsoon';
 export interface HeliState {
   x: number;
   y: number;
@@ -84,8 +85,8 @@ export function stepHeli(s: HeliState, inp: HeliInput, h: number, groundY: numbe
   s.vz *= dk;
   // gusts: a slowly varying side wind that grows with height above the ground (calm in ground effect)
   const gustK = Math.min(1, Math.max(0, (agl - 4) / 20));
-  s.vx += (Math.sin(t * 0.63) + 0.6 * Math.sin(t * 1.7 + 1.1)) * 0.5 * gustK * h;
-  s.vz += (Math.cos(t * 0.51) + 0.5 * Math.sin(t * 2.1 + 0.4)) * 0.5 * gustK * h;
+  s.vx += windEast(t,s.x,s.z)*.22 * gustK * h;
+  s.vz += windNorth(t,s.x)*.32 * gustK * h;
   const sp = Math.hypot(s.vx, s.vz);
   if (sp > HELI.maxSpeed) {
     s.vx *= HELI.maxSpeed / sp;

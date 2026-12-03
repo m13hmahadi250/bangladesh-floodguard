@@ -43,30 +43,15 @@ export const cornersInsideRect = (c: V2[], r: Rect, margin = 0) =>
 
 /** Separating-axis test between an oriented box and an axis-aligned rectangle. */
 export function obbOverlapsRect(c: V2[], r: Rect): boolean {
-  const xs = c.map((p) => p[0]),
-    zs = c.map((p) => p[1]);
-  if (
-    Math.max(...xs) < r.minx ||
-    Math.min(...xs) > r.maxx ||
-    Math.max(...zs) < r.minz ||
-    Math.min(...zs) > r.maxz
-  )
-    return false;
-  const rc: V2[] = [
-    [r.minx, r.minz],
-    [r.maxx, r.minz],
-    [r.maxx, r.maxz],
-    [r.minx, r.maxz],
-  ];
-  for (let i = 0; i < 2; i++) {
-    const a = c[i],
-      b = c[i + 1];
-    const ax = -(b[1] - a[1]),
-      az = b[0] - a[0];
-    const proj = (pts: V2[]) => pts.map((p) => p[0] * ax + p[1] * az);
-    const pa = proj(c),
-      pb = proj(rc);
-    if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+  const cx=(r.minx+r.maxx)*.5,cz=(r.minz+r.maxz)*.5;
+  const hx=(r.maxx-r.minx)*.5,hz=(r.maxz-r.minz)*.5;
+  for(let i=0;i<4;i++){
+    const ax=i===0?1:i===1?0:c[i-2][1]-c[i-1][1];
+    const az=i===0?0:i===1?1:c[i-1][0]-c[i-2][0];
+    const reach=hx*Math.abs(ax)+hz*Math.abs(az);
+    let lo=Infinity,hi=-Infinity;
+    for(const p of c){const d=(p[0]-cx)*ax+(p[1]-cz)*az;lo=Math.min(lo,d);hi=Math.max(hi,d);}
+    if(lo>reach || hi < -reach)return false;
   }
   return true;
 }
@@ -88,7 +73,9 @@ export function hitObstacle(
 }
 
 export const wrapPi = (a: number) => {
-  while (a > Math.PI) a -= 2 * Math.PI;
-  while (a < -Math.PI) a += 2 * Math.PI;
+  if(!Number.isFinite(a))return 0;
+  a %= 2*Math.PI;
+  if(a>Math.PI)a-=2*Math.PI;
+  if(a< -Math.PI)a+=2*Math.PI;
   return a;
 };

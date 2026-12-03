@@ -4,6 +4,10 @@
 
 Drive relief supplies to the ghat, park your truck aboard a ferry, and take the helm for the crossing. At the opposite bank, operate the crane to launch your boat and lower a cargo pallet. Follow winding river channels to reach stranded residents and bring them to shelter.
 
+## River expedition update
+
+The campaign includes new vehicle detailing, wind-animated rice fields, updated crane handling, graphics presets and audio controls. See the [changelog](CHANGELOG.md), [test report](TEST_REPORT.md), [performance measurements](PERFORMANCE_REPORT.md), [known issues](KNOWN_ISSUES.md) and [credits](ASSET_CREDITS.md).
+
 ## v21 · Monsoon road campaign
 
 ট্রাক নিয়ে গ্রামের গুদাম থেকে সরঞ্জাম তুলে পশ্চিম ঘাটে পৌঁছান। রাস্তার উত্তর–দক্ষিণ বিস্তার এখন প্রায় এক কিলোমিটার। লক্ষ্য স্বাভাবিক গতিতে ৬০–৯০ সেকেন্ড ড্রাইভিং। গুদামে থামা, মাল তোলা ও ফেরিতে পার্ক করার সময় আলাদা।

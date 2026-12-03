@@ -2,6 +2,8 @@
  * Constructs trucks and trailers around local axles, the cargo bed and hitch. Callers rotate wheel pivots and update brake and reverse lights.
  * Referenced by: relief.ts.
  */
+import {batchHouse} from './riverArt';
+import {cargoGateFinish} from './riverFleetFinish';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -52,13 +54,13 @@ export function createTruck(longBed = false): TruckRig {
   root.name = 'ReliefTruck';
 
   const paint = new THREE.MeshPhysicalMaterial({
-    color: 0x1f6b57,
+    color: 0xefbb28,
     roughness: 0.42,
     metalness: 0.25,
     clearcoat: 0.55,
     clearcoatRoughness: 0.35,
   });
-  const paintDark = new THREE.MeshStandardMaterial({ color: 0x174a3e, roughness: 0.55, metalness: 0.3 });
+  const paintDark = new THREE.MeshStandardMaterial({ color: 0x205590, roughness: 0.55, metalness: 0.3 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x2f3a3f, roughness: 0.62, metalness: 0.55 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb9c4c2, roughness: 0.24, metalness: 0.9 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x1c1e20, roughness: 0.92, metalness: 0 });
@@ -195,6 +197,12 @@ export function createTruck(longBed = false): TruckRig {
   // cab steps
   for (const s of [-1, 1]) add(rb(0.12, 0.05, 0.5, 0.01), chrome, s * 1.24, 0.78, -1.3);
 
+  // Wiper arms follow the lower windshield and the amber clearance lamps mark cab width.
+  for(const side of [-1,1]){
+    const wiper=add(rb(.74,.033,.032,.01),rubber,side*.51,2.49,-1.99);
+    wiper.rotation.z=side*.11;
+    add(rb(.22,.085,.16,.03),amberMat,side*.94,3.44,-1.48);
+  }
   // --- flatbed -----------------------------------------------------------------------------------
   const flatbed = new THREE.Group();
   root.add(flatbed);
@@ -213,6 +221,11 @@ export function createTruck(longBed = false): TruckRig {
         Math.PI / 2; // tie-down rings
   }
   add(rb(2.5, 0.5, 0.1, 0.03), paintDark, 0, 1.68, 4.72, flatbed); // tail board
+  const enamel=cargoGateFinish();
+  for(const side of [-1,1]){
+    const gate=add(new THREE.PlaneGeometry(5.18,.52),enamel,side*1.276,1.78,2.075,flatbed);gate.rotation.y=side*Math.PI/2;
+    for(const y of [2.27,2.56])add(new THREE.BoxGeometry(.06,.055,5.2),paintDark,side*1.22,y,2.075,flatbed);
+  }
   for (const s of [-1, 1]) {
     add(rb(0.28, 0.14, 0.06, 0.03), brakeMat, s * 0.98, 1.55, 4.8, flatbed);
     add(rb(0.16, 0.12, 0.06, 0.03), reverseMat, s * 0.7, 1.55, 4.8, flatbed);
@@ -261,6 +274,7 @@ export function createTruck(longBed = false): TruckRig {
         lug.rotation.x = -a + Math.PI / 2;
         spin.add(lug);
       }
+      batchHouse(spin);
       spinners.push(spin);
       if (i === 0) frontPivots.push(pivot);
       else spinnersRear.push(spin);
@@ -405,7 +419,8 @@ export function createTrailer(brakeMat: THREE.Material, reverseMat: THREE.Materi
           nut.position.set(s * 0.19, Math.sin(a) * 0.1, Math.cos(a) * 0.1);
           spin.add(nut);
         }
-        spinners.push(spin);
+        batchHouse(spin);
+      spinners.push(spin);
       }
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.07, 1.2), paint, s * 1.52, 1.08, az); // fenders
   }

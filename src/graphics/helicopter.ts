@@ -21,7 +21,7 @@ export function createHelicopter(): HeliRig {
   const body = new THREE.Group();
   root.add(body);
   const white = new THREE.MeshPhysicalMaterial({
-    color: 0xf1f3f2,
+    color: 0xf6c52e,
     roughness: 0.35,
     metalness: 0.3,
     clearcoat: 0.6,
@@ -72,6 +72,13 @@ export function createHelicopter(): HeliRig {
   add(rb(0.06, 1.2, 1.9, 0.03), dark, -1.27, 2.6, 1.35);
   add(rb(0.12, 0.08, 2.3, 0.02), grey, -1.3, 3.25, 1.35);
   add(rb(0.12, 0.08, 2.3, 0.02), grey, -1.3, 1.95, 1.35);
+  // Door runner, external step and search lamp remain fixed to the banking fuselage.
+  add(rb(.11,.09,1.85,.03),grey,-1.51,1.61,1.25);
+  for(const z of [.52,1.98])add(rb(.47,.08,.09,.02),grey,-1.31,1.62,z);
+  const lamp=add(new THREE.SphereGeometry(.32,14,10),grey,.62,1.66,-2.78);
+  lamp.scale.z=1.3;
+  const lens=add(new THREE.CircleGeometry(.23,16),new THREE.MeshStandardMaterial({color:0xffefc7,emissive:0xffc67a,emissiveIntensity:.65}),.62,1.65,-3.09);
+  lens.rotation.y=Math.PI;
   // engines, mast, hub
   add(rb(1.5, 0.8, 2.2, 0.25), grey, 0, 3.55, 0.6);
   for (const s of [-1, 1]) {
@@ -160,6 +167,7 @@ export function createHelicopter(): HeliRig {
   );
   cable.frustumCulled = false;
   cable.visible = false;
+  let lastRotorTime=0;
   return {
     root,
     body,
@@ -167,8 +175,8 @@ export function createHelicopter(): HeliRig {
     cable,
     hook,
     setRpm(rpm, t) {
-      rotor.rotation.y = -t * rpm * 38;
-      tail.rotation.x = t * rpm * 70;
+      const dt=Math.min(.12,Math.max(0,t-lastRotorTime));lastRotorTime=t;
+      rotor.rotation.y-=dt*rpm*38;tail.rotation.x+=dt*rpm*70;
       discMat.opacity = Math.min(0.22, Math.max(0, (rpm - 0.35) * 0.32));
       const blink = Math.sin(t * 7) > 0.55;
       (beacon.material as THREE.MeshStandardMaterial).emissiveIntensity = blink ? 3 : 0.2;

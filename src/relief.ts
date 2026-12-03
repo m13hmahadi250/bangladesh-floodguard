@@ -3,6 +3,7 @@ import { RainFront } from './graphics/rainFront';
 import { VesselFoam } from './graphics/vesselFoam';
 import {vivaOverlay} from './graphics/vivaOverlay';
 import {addCharLife,landingSign} from './graphics/charLife';
+import {windEast,windNorth} from './world/monsoon';
 import { exposure, surveyCurrent, passengerDraft, steeringGain } from './world/waterZones';
 /**
  * relief.ts — THE GAME (Bangladesh Flood Rescue Convoy, FLOODGUARD · বন্যার প্রহরী).
@@ -591,7 +592,8 @@ export function startRelief(host: HTMLElement) {
       scene.add(m);
     }
   }
-  water.setDepthChart(addAtlasLandscape(scene, surface('bark_brown_02', 1, 3)));
+  const landscape=addAtlasLandscape(scene, surface('bark_brown_02', 1, 3));
+  water.setDepthChart(landscape.chart);
   const houseArt = [
     createCorrugatedTinTexture(),
     createBambooWeaveTexture(),
@@ -791,7 +793,7 @@ export function startRelief(host: HTMLElement) {
       bevelSegments: 3,
     });
     shell.rotateX(Math.PI / 2);
-    const hullMesh = new T.Mesh(shell, green);
+    const hullMesh = new T.Mesh(shell, new T.MeshStandardMaterial({color:0x16567a,roughness:.72,metalness:.35}));
     hullMesh.scale.x = 2.22;
     hullMesh.position.y = 0.91;
     hullMesh.castShadow = true;
@@ -1175,7 +1177,7 @@ export function startRelief(host: HTMLElement) {
     x > currentZone.x0 && x < currentZone.x1 && z > currentZone.z0 && z < currentZone.z1;
   const currentAt = (x: number, z: number, time: number, out: { x: number; z: number }) => {
     surveyCurrent(x,z,out);
-    out.x+=.04*Math.sin(time*.7);
+    out.x+=.058*windEast(time,x,z,rainfall);out.z+=.058*windNorth(time,x);
     return out;
   };
   const chev = document.createElement('canvas');
@@ -1896,7 +1898,8 @@ export function startRelief(host: HTMLElement) {
     try {
       localStorage.setItem('rescue_boat_model', String(fleetBoat));
     } catch {}
-    audio = expeditionSound(preferences.masterVolume);
+    audio ??= expeditionSound(preferences.masterVolume);
+    applyMix();
     audio.active(!muted);
     audio.resume();
     replayCaption();
@@ -2381,7 +2384,7 @@ export function startRelief(host: HTMLElement) {
       cr.vz *= drag;
       cr.vy *= drag;
     }
-    const old = { tz: cr.tz, hy: cr.hy, sw: cr.swayZ, vsz: cr.vsz };
+    const old = { tz: cr.tz, hy: cr.hy };
     let ntz = T.MathUtils.clamp(cr.tz + cr.vz * dt, CR.zMin, CR.zMax),
       nhy = T.MathUtils.clamp(cr.hy + cr.vy * dt, 1.8, 9.3);
     const accel = (cr.vz - prevVz) / Math.max(dt, 1e-3);
@@ -2404,7 +2407,12 @@ export function startRelief(host: HTMLElement) {
       const carrierRest =
         it.id === 'boat' ? (sup?.kind === 'truck' ? 0.56 : sup?.kind === 'trailer' ? 0.52 : off) : off;
       const supY = sup ? sup.y + carrierRest : -99;
-      if (sup && base < supY) base = supY;
+      if (sup && base < supY) {
+        base = supY;
+        // Allow sling slack at rest without winding the hook through a supported load.
+        nhy=Math.max(nhy,supY+it.sling*.55);
+        if(nhy<=supY+it.sling*.55)cr.vy=Math.max(0,cr.vy);
+      }
       const hanging = !sup || base > supY + 0.03;
       // Keep the sling above open water while allowing horizontal travel in both directions.
       if (!sup && base < 1.0) {
@@ -2439,10 +2447,12 @@ export function startRelief(host: HTMLElement) {
           base < carrierTop + clear && sup && (sup.kind === 'truck' || sup.kind === 'trailer') && moved;
         if (hit) {
           craneBlocked(it.label + ' touches the ' + hit.name);
-          ntz = old.tz;
-          nhy = old.hy;
-          sway = old.sw;
-          vsw = old.vsz;
+          // Resolve lateral contact independently so a load touching the carrier can always hoist clear.
+          cr.vsz=0;
+          if(nhy>old.hy){
+            cr.hy=nhy;
+            it.obj.position.y=Math.max(it.obj.position.y,nhy-it.sling);
+          }
         } else if (lowOverCarrier) {
           cr.vz = 0;
           cr.swayZ = cr.vsz = 0;
@@ -2616,6 +2626,8 @@ export function startRelief(host: HTMLElement) {
       boat.root.rotation.set(0, boat.root.rotation.y, 0);
       itemLoc.set('boat', 'gone');
     } else {
+      const home=homeOf.get(it.id);
+      if(home){home.parent.add(it.obj);it.obj.position.copy(home.pos);it.obj.rotation.copy(home.rot);it.obj.scale.copy(home.scale);}
       itemLoc.set('boat', 'truck');
       cr.lift = null;
       return;
@@ -3616,7 +3628,7 @@ export function startRelief(host: HTMLElement) {
   try{gentle.checked=localStorage.getItem('fg_gentle')==='1';}catch{}
   gentle.onchange=()=>{pad.feedback.stop();try{localStorage.setItem('fg_gentle',gentle.checked?'1':'0');}catch{}};
   comfortToggle.append(gentle,' Gentle camera · disable vibration');pauseCard.append(comfortToggle);
-  const updateDemo=vivaOverlay(scene,nav);
+  const updateDemo=new URLSearchParams(location.search).has('debug')?vivaOverlay(scene,nav):()=>{};
   const toolsButton = document.createElement('button');
   toolsButton.id = 'mobileTools';
   toolsButton.textContent = '☰';
@@ -3723,7 +3735,7 @@ export function startRelief(host: HTMLElement) {
   };
   pauseCard.querySelector('button')!.onclick = pause;
   el('pauseControls').onclick = () => {
-    guideOpen = !guideOpen; el('keys').hidden = !guideOpen;
+    guideBtn.click();
   };
   function reloadMission(resume:boolean){
     const url=new URL(location.pathname+'?campaign='+mission+(resume?'&continue=1':'')+'#relief',location.href);
@@ -3786,12 +3798,12 @@ export function startRelief(host: HTMLElement) {
     if (!paused && !e.repeat) keys.add(e.code);
   };
   let craneView = 0,
-    guideOpen = false,
+    guideOpen = readDisplay('guide')==='open',
     padInteract = false;
   const guideBtn = document.createElement('button');
   guideBtn.textContent = 'Controls';
   guideBtn.onclick = () => {
-    guideOpen = !guideOpen;
+    guideOpen = !guideOpen; writeDisplay('guide',guideOpen?'open':'closed');
     el('keys').hidden = !guideOpen;
   };
   el('keys').hidden = !guideOpen;
@@ -3905,33 +3917,55 @@ export function startRelief(host: HTMLElement) {
   window.onblur = () => {
     if (!paused && !done) pause();
   };
-  let resolutionScale=1, sampleSeconds=0, sampleFrames=0;
-  function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2)*resolutionScale);
-    const {width,height}=op.getBoundingClientRect();
-    renderer.setSize(width,height);
-    camera.aspect = width / Math.max(1,height);
-    camera.updateProjectionMatrix();
+  function readDisplay(k:string){try{return localStorage.getItem('floodguard.display.'+k);}catch{return null;}}
+  function writeDisplay(k:string,v:string){try{localStorage.setItem('floodguard.display.'+k,v);}catch{}}
+  const presets={Low:[1,0,0],Medium:[1.15,1,0],High:[1.65,1,1],Ultra:[2,1,1]} as const;
+  type Preset=keyof typeof presets|'Custom';
+  const stored=readDisplay('preset');
+  let preset:Preset=stored==='Custom'||stored&&Object.hasOwn(presets,stored)?stored as Preset:
+    startLow?'Low':preferences.qualityPreset==='Medium'?'Medium':'High';
+  let adaptive=readDisplay('adaptive')!=='off', resolutionScale=1,sampleSeconds=0,sampleFrames=0;
+  const settings=document.createElement('section');settings.className='fleet-display';settings.hidden=true;
+  settings.innerHTML='<strong>Graphics</strong><label>Quality <select></select></label><label>Pixel ratio <input type="range" min=".75" max="2" step=".05"></label><label><input type="checkbox" name="reflect"> River reflections</label><label><input type="checkbox" name="shadows"> Vehicle shadows</label><label><input type="checkbox" name="adaptive"> Adaptive resolution</label><button type="button">Done</button>';
+  op.append(settings);
+  const pick=settings.querySelector('select')!,pixels=settings.querySelector('input[type=range]') as HTMLInputElement,
+    reflections=settings.querySelector('[name=reflect]') as HTMLInputElement,shadows=settings.querySelector('[name=shadows]') as HTMLInputElement,
+    auto=settings.querySelector('[name=adaptive]') as HTMLInputElement;
+  for(const name of [...Object.keys(presets),'Custom'])pick.add(new Option(name,name));
+  function resize(){
+    renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pixels.value))*resolutionScale);
+    const {width,height}=op.getBoundingClientRect();renderer.setSize(width,height);camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
   }
-  window.onresize = resize;
-  window.visualViewport?.addEventListener('resize',resize);
-  resize();
-  if (startLow) {
-    low = true;
-    renderer.shadowMap.enabled = false;
-    road.map = roadTexture('1k');
-    water.setQuality('Low');
-    el('quality').innerText = 'Graphics: Low';
-    resize();
+  function applyDisplay(){
+    pick.value=preset;auto.checked=adaptive;
+    if(preset!=='Custom'){const [ratio,shadow,reflection]=presets[preset];pixels.value=String(ratio);shadows.checked=!!shadow;reflections.checked=!!reflection;}
+    low=preset==='Low'||preset==='Custom'&&!reflections.checked&&!shadows.checked;
+    renderer.shadowMap.enabled=shadows.checked;
+    sun.shadow.mapSize.setScalar(preset==='Ultra'?2048:preset==='Medium'?512:1024);
+    sun.shadow.map?.dispose();sun.shadow.map=null;
+    road.map=roadTexture(low?'1k':'4k');water.setQuality(reflections.checked?'High':'Low');
+    resolutionScale=1;sampleSeconds=sampleFrames=0;resize();
+    el('quality').textContent='Graphics: '+preset;
   }
-  el('quality').onclick = () => {
-    low = !low;resolutionScale=1;sampleSeconds=sampleFrames=0;
-    renderer.shadowMap.enabled = !low;
-    road.map = roadTexture(low ? '1k' : '4k');
-    water.setQuality(low ? 'Low' : 'High');
-    el('quality').innerText = 'Graphics: ' + (low ? 'Low' : 'High');
-    resize();
+  pixels.value=readDisplay('ratio')||'1';reflections.checked=readDisplay('reflect')!=='off';shadows.checked=readDisplay('shadows')!=='off';
+  const channels=['vehicle','environment','effects','music'] as const;
+  function applyMix(){for(const channel of channels)audio?.mix(channel,Number(readDisplay('mix-'+channel)??1));}
+  for(const channel of channels){
+    const label=document.createElement('label'),slider=document.createElement('input');
+    label.textContent=channel[0].toUpperCase()+channel.slice(1)+' volume';
+    slider.type='range';slider.min='0';slider.max='1';slider.step='.05';slider.value=readDisplay('mix-'+channel)??'1';
+    slider.oninput=()=>{writeDisplay('mix-'+channel,slider.value);applyMix();};
+    slider.onchange=e=>e.stopPropagation();label.append(slider);settings.insertBefore(label,settings.lastElementChild);
+  }
+  settings.onchange=e=>{
+    if(e.target===pick)preset=pick.value as Preset;
+    else if(e.target===auto)adaptive=auto.checked;
+    else preset='Custom';
+    writeDisplay('ratio',pixels.value);writeDisplay('reflect',reflections.checked?'on':'off');writeDisplay('shadows',shadows.checked?'on':'off');writeDisplay('preset',preset);writeDisplay('adaptive',adaptive?'on':'off');applyDisplay();
   };
+  el('quality').onclick=()=>{settings.hidden=!settings.hidden;if(!settings.hidden)pick.focus();};
+  settings.querySelector('button')!.onclick=()=>{settings.hidden=true;el('quality').focus();};
+  settings.onkeydown=e=>e.stopPropagation();window.onresize=resize;window.visualViewport?.addEventListener('resize',resize);applyDisplay();
   setupVillagers();
   showBriefing();
   if (new URLSearchParams(location.search).has('continue') && loadSaved()) requestAnimationFrame(() => {
@@ -4274,7 +4308,7 @@ export function startRelief(host: HTMLElement) {
     }
     const soft = land && stage <= 1 && (muddy(vehicle.position.x, vehicle.position.z) ||
       Math.abs(vehicle.position.x-nearestRoad(vehicle.position.x,vehicle.position.z))>ROAD_HALF);
-    const grip = soft ? 0.64 : 1;
+    const grip = (soft ? 0.64 : 1)*(1-.17*rainfall);
     if (soft) speed *= Math.exp(-0.19 * h);
     const mass = loadMass() + (trailerRig ? 1.2 : 0),
       accK = 1 / (1 + mass * 0.2),
@@ -4663,11 +4697,11 @@ export function startRelief(host: HTMLElement) {
   function frame(now: number) {
     if(now>nextFoliageSurvey){
       nextFoliageSurvey=now+450;
-      for(const select of foliageGroups)select(vehicle.position.x,vehicle.position.z,low);
+      for(const select of foliageGroups)select(camera.position.x,camera.position.z,low);
     }
     requestAnimationFrame(frame);
     const frameSeconds=Math.max(0,(now-last)/1000);
-    if(started && !done && !paused && !document.hidden && frameSeconds<2){
+    if(adaptive && started && !done && !paused && !document.hidden && frameSeconds<2){
       sampleSeconds+=frameSeconds;sampleFrames++;
       if(sampleSeconds>=4 && sampleFrames>=12){
         const ms=1000*sampleSeconds/sampleFrames;
@@ -4681,6 +4715,7 @@ export function startRelief(host: HTMLElement) {
     pollPad(dt);
     updateGuide();
     atmo?.update(camera, clock);
+    landscape.wind(clock,rainfall);
     water.follow(camera.position.x, camera.position.z);
     if (!started) {
       clock += dt;
@@ -5262,6 +5297,7 @@ export function startRelief(host: HTMLElement) {
     }
     if(showers && boatMode){
       rainfall=showers.update(camera,water.time,x,low);
+      road.roughness=ROAD_STYLE.rough*(1-.52*rainfall);
       if(scene.fog instanceof T.FogExp2)scene.fog.density=LOOKS[atmo?.look??'dusk'].fogDensity+.004*rainfall;
       atmo?.cloudFront(rainfall);
     }
@@ -5499,6 +5535,7 @@ export function startRelief(host: HTMLElement) {
     camera.position.y += (gentle.checked?0:shake) * 0.5 * Math.cos(clock * 54);
     camera.position.y = Math.max(camera.position.y, floorAt(camera.position.x, camera.position.z, clock));
     atmo?.update(camera, clock);
+    landscape.wind(clock,rainfall);
     water.follow(camera.position.x, camera.position.z);
     // Use actual trolley/hoist velocity and sling tension for both bearing sound and motor feedback.
     const hoist = inp.operating ? cr.vy : 0,

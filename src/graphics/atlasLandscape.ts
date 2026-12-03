@@ -1,5 +1,6 @@
 // One indexed surface supplies the wet sand, banks and raised fields. The same
 // survey is sampled by boat contact and the paper chart so both banks are visible.
+import {plantRice} from './paddy';
 import * as T from 'three';
 import { riverLand, terminals } from '../world/atlasRiver';
 import { tropicalGrove } from './riverArt';
@@ -26,29 +27,31 @@ export function addAtlasLandscape(scene:T.Scene, bark:T.MeshStandardMaterial) {
   const land=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));
   land.receiveShadow=true;scene.add(land);
   // Cluster riverside species at their sampled soil elevations. Geometry is
-  // instanced per height band so hundreds of plants share only a few draws.
-  const bands=new Map<number,TreePlacement[]>();
+  // instanced per spatial tile so hundreds of plants share only a few draws.
+  const bands=new Map<string,(TreePlacement & {soilY:number})[]>();
   let seed=7851;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<760;i++){
+  const terraces:T.Vector3[]=[];
+  for(let i=0;i<1200;i++){
     const x=-300+random()*995,z=-120-random()*635,y=riverLand(x,z);
     if(y<1.25 || Object.values(terminals).some(p=>Math.hypot(p[0]-x,p[1]-z)<28) ||
         [[285,-640],[-60,-560]].some(p=>Math.hypot(p[0]-x,p[1]-z)<32))continue;
     const shore=y<2.6; if(!shore && random()>.30)continue;
-    const band=Math.round(y*2)/2, list=bands.get(band)??[];
+    if(shore && i%3===0)terraces.push(new T.Vector3(x,y,z));
+    const band=Math.floor(x/144)+","+Math.floor(z/144), list=bands.get(band)??[];
     const k=random();
-    list.push({x,z,kind:k<.36?'coconut':k<.68?'banana':'mango',scale:.79+random()*.55,rotationY:random()*6.28});
+    list.push({x,z,soilY:y-.12,kind:k<.36?'coconut':k<.68?'banana':'mango',scale:.79+random()*.55,rotationY:random()*6.28});
     bands.set(band,list);
   }
-  for(const [y,plants] of bands){
+  for(const plants of bands.values()){
     const grove=tropicalGrove(plants);
     grove.traverse(node=>{
       if(node instanceof T.Mesh && node.material?.userData?.pbrRole==='bark') node.material=bark;
     });
-    grove.position.y=y-.12;scene.add(grove);
+    scene.add(grove);
   }
   // One byte per terrain vertex. Water reads the same elevations used by the bank mesh.
   const chart=new T.DataTexture(depths,289,207,T.RedFormat);
   chart.magFilter=chart.minFilter=T.LinearFilter;chart.needsUpdate=true;
-  return chart;
+  return {chart,wind:plantRice(scene,terraces)};
 }

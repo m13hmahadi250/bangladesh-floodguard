@@ -188,7 +188,7 @@ function foliage(kind: TreePlacement['kind'], coarse=false) {
   leafShapes.set(key,out);
   return out;
 }
-export function tropicalGrove(points: TreePlacement[]) {
+export function tropicalGrove(points: (TreePlacement & {soilY?: number})[]) {
   const root = new T.Group();
   const saplings = new Map<string, (angle: number, direction: number) => void>();
   root.userData.saplings = saplings;
@@ -227,12 +227,12 @@ export function tropicalGrove(points: TreePlacement[]) {
     stations.forEach((p, i) => {
       obj.scale.setScalar(p.scale);
       obj.rotation.y = p.rotationY;
-      obj.position.set(p.x, (height * p.scale) / 2, p.z);
+      obj.position.set(p.x, (p.soilY ?? 0) + (height * p.scale) / 2, p.z);
       obj.updateMatrix();
       stems.setMatrixAt(i, obj.matrix);
       obj.position.x += Math.cos(p.rotationY)*crownOffset*p.scale;
       obj.position.z -= Math.sin(p.rotationY)*crownOffset*p.scale;
-      obj.position.y = height * p.scale;
+      obj.position.y = (p.soilY ?? 0) + height * p.scale;
       obj.updateMatrix();
       leaves.setMatrixAt(i, obj.matrix);
       if (kind === 'banana' || kind === 'bush') {
@@ -243,7 +243,7 @@ export function tropicalGrove(points: TreePlacement[]) {
           obj.rotation.set(0, p.rotationY, 0);
           obj.quaternion.premultiply(tilt);
           const yAxis = new T.Vector3(0, height * p.scale, 0).applyQuaternion(tilt);
-          obj.position.set(p.x, 0, p.z).addScaledVector(yAxis, 0.5);
+          obj.position.set(p.x, p.soilY ?? 0, p.z).addScaledVector(yAxis, 0.5);
           obj.updateMatrix();
           stems.setMatrixAt(i, obj.matrix);
           stems.instanceMatrix.needsUpdate = true;

@@ -13,7 +13,9 @@ export function expeditionSound(volume = .75) {
   limiter.threshold.value = -9;
   limiter.ratio.value = 4;
   master.connect(limiter).connect(ctx.destination);
-  const motors = vehicleVoices(ctx, master);
+  const vehicle=ctx.createGain(),environment=ctx.createGain(),effects=ctx.createGain(),music=ctx.createGain();
+  for(const bus of [vehicle,environment,effects,music])bus.connect(master);
+  const motors = vehicleVoices(ctx,vehicle);
   // Filter white noise into a reusable buffer for water, rotor wash and bearings.
   const bed = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate),
     samples = bed.getChannelData(0);
@@ -28,7 +30,7 @@ export function expeditionSound(volume = .75) {
   hiss.buffer = bed;
   hiss.loop = true;
   air.type = 'bandpass';
-  hiss.connect(air).connect(amb).connect(master);
+  hiss.connect(air).connect(amb).connect(environment);
   amb.gain.value = 0.025;
   hiss.start();
   const rot = ctx.createBufferSource(),
@@ -46,19 +48,19 @@ export function expeditionSound(volume = .75) {
   lfo.frequency.value = 10;
   lfoG.gain.value = 0;
   lfo.connect(lfoG).connect(rotG.gain);
-  rot.connect(rotF).connect(rotG).connect(master);
+  rot.connect(rotF).connect(rotG).connect(vehicle);
   rot.start();
   lfo.start();
   whine.type = 'sine';
   whine.frequency.value = 200;
   whineG.gain.value = 0;
-  whine.connect(whineG).connect(master);
+  whine.connect(whineG).connect(vehicle);
   whine.start();
   // Use the bundled quay and water recordings as independent environmental layers.
   function environmentLoop(url: string) {
     const bus = ctx.createGain();
     bus.gain.value = 0;
-    bus.connect(master);
+    bus.connect(environment);
     void fetch(url).then(r => r.arrayBuffer()).then(bytes => ctx.decodeAudioData(bytes)).then(buffer => {
       const loop = ctx.createBufferSource();
       loop.buffer = buffer; loop.loop = true;
@@ -73,7 +75,7 @@ export function expeditionSound(volume = .75) {
   blades.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(12),
     Float32Array.from([0,.22,.63,.86,.52,.29,.18,.12,.09,.05,.03,.02])));
   bladeGain.gain.value = 0;
-  blades.connect(bladeGain).connect(master); blades.start();
+  blades.connect(bladeGain).connect(vehicle); blades.start();
   // Hoist motor, trolley bearings and cable friction share the master mute/pause bus.
   const drum = ctx.createOscillator(),
     driveGain = ctx.createGain(),
@@ -81,14 +83,14 @@ export function expeditionSound(volume = .75) {
     bearingGain = ctx.createGain();
   drum.type = 'triangle';
   driveGain.gain.value = 0;
-  drum.connect(driveGain).connect(master);
+  drum.connect(driveGain).connect(vehicle);
   drum.start();
   bearing.type = 'bandpass';
   bearing.Q.value = 2.7;
   bearingGain.gain.value = 0;
-  hiss.connect(bearing).connect(bearingGain).connect(master);
+  hiss.connect(bearing).connect(bearingGain).connect(vehicle);
   // Use an amplitude envelope to avoid clicks, then disconnect this one-shot oscillator.
-  function tone(hz: number, length: number, volume: number, type: OscillatorType = 'sine') {
+  function tone(hz: number, length: number, volume: number, type: OscillatorType = 'sine',bus=effects) {
     const t = ctx.currentTime,
       o = ctx.createOscillator(),
       g = ctx.createGain();
@@ -97,7 +99,7 @@ export function expeditionSound(volume = .75) {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(volume, t + 0.014);
     g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    o.connect(g).connect(master);
+    o.connect(g).connect(bus);
     o.start(t);
     o.stop(t + length + 0.02);
     o.onended = () => {
@@ -112,7 +114,7 @@ export function expeditionSound(volume = .75) {
       const t = ctx.currentTime, v = Math.abs(speed), waterborne = stage === 2 || stage === 4;
       motors(stage, speed, throttle, pass, trafficSpeed, pan);
       if (stage===3 && market>.55 && t>=nextNote) {
-        tone(notes[melodyIndex++ % notes.length], .9, .025, 'triangle');
+        tone(notes[melodyIndex++ % notes.length], .9, .025, 'triangle',music);
         nextNote=t+1.65;
       }
       crowd.gain.setTargetAtTime(.58 * market * (radioPlaying?.24:1), t, .4);
@@ -146,6 +148,9 @@ export function expeditionSound(volume = .75) {
       whine.frequency.setTargetAtTime(160 + 300 * rpm, t, 0.2);
       whineG.gain.setTargetAtTime(distanceGain * 0.048 * rpm * rpm, t, 0.2);
     },
+    mix(channel:'vehicle'|'environment'|'effects'|'music',value:number){
+      ({vehicle,environment,effects,music})[channel].gain.setTargetAtTime(value,ctx.currentTime,.08);
+    },
     startMotor() {
       tone(43, 0.38, 0.24, 'sawtooth');
       tone(69, 0.15, 0.13, 'triangle');
@@ -155,7 +160,7 @@ export function expeditionSound(volume = .75) {
       source.buffer=bed;
       envelope.gain.setValueAtTime(.05+.45*power,t);
       envelope.gain.exponentialRampToValueAtTime(.001,t+.24);
-      source.connect(envelope).connect(master);source.start(t);source.stop(t+.25);
+      source.connect(envelope).connect(effects);source.start(t);source.stop(t+.25);
       source.onended=()=>{source.disconnect();envelope.disconnect();};
     },
     hit(power = 1) {

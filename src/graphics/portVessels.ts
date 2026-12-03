@@ -34,7 +34,13 @@ export function ferryDetails(ferry:T.Group,half:number){
     }
   }
   // Elevated transverse pilot house leaves a clear rolling lane below its bridge.
-  const bridgeZ=-half*.28, bridgeY=7.15, green=paint(0x216658);
+  const bridgeZ=-half*.28, bridgeY=7.15, green=paint(0x235d83);
+  for(const side of [-1,1]){
+    block(g,side*6.88,1.27,0,.13,.78,2*half-3,green);
+    for(let z=-half+3;z<half-2;z+=2.1)block(g,side*6.82,2.04,z,.07,1.05,.07,white);
+    for(const y of [2,2.53])block(g,side*6.82,y,0,.065,.065,2*half-5,white);
+    nameplate(g,'যানবাহন পারাপার',side*6.97,1.35,half*.36,4.2,side);
+  }
   block(g,0,bridgeY-.2,bridgeZ,13.65,.34,4.9,green);
   block(g,0,bridgeY+1,bridgeZ,8.75,2.28,3.75,white);
   block(g,0,bridgeY+2.25,bridgeZ,9.45,.22,4.45,green);
