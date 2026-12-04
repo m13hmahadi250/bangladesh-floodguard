@@ -1162,8 +1162,11 @@ export function startRelief(host: HTMLElement) {
     ['saree', 0x2a6fb0],
     ['lungi_shirt', 0x8a3b2a],
   ];
-  const passengers = VILLAGERS.map(([cfg, col]) => {
-    const p = createVillagerCharacterMesh(cfg as any, col, 0xebae64);
+  const passengers = VILLAGERS.map(([cfg, col], i) => {
+    const p = createVillagerCharacterMesh(cfg as any, col, 0xebae64, false, false, false, {
+      age: i === 1 || i === 3 ? 'elder' : 'adult', build: [.93, 1.02, .89, .98, 1.15][i],
+      skin: [0xb97d52, 0xa66c48, 0xca9068, 0xac724e, 0x956040][i], seed: 103 + i * 619,
+    });
     p.position.set(0, -50, 0);
     scene.add(p);
     return p;
@@ -1189,12 +1192,15 @@ export function startRelief(host: HTMLElement) {
   box(stretcher, 0, 0.03, 0, 0.66, 0.085, 1.82, green, 0.025);
   for (const side of [-1, 1]) box(stretcher, side * 0.34, 0.04, 0, 0.055, 0.065, 2.1, metal);
   stretcher.position.set(-0.51, 0.61, -0.53);
+  // The handline runs between the jetty and the moving gunwale. Reuse its vertices.
+  const ropeSegments = 16;
   const rescueLine = new T.Line(
-    new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]),
-    new T.LineBasicMaterial({ color: 0xffcc64 }),
+    new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(new Float32Array((ropeSegments+1)*3), 3)),
+    new T.LineBasicMaterial({color: 0xd6b084}),
   );
-  rescueLine.frustumCulled = false;
-  scene.add(rescueLine);
+  rescueLine.frustumCulled=false; rescueLine.visible=false; scene.add(rescueLine);
+  const rail = new T.Vector3(), shore = new T.Vector3(), bench = new T.Vector3();
+  const boardingActors = new Set<number>();
   const buoys = [] as T.Mesh[];
   const dx = DOCK.ferryX - GHAT_X,
     dz = DOCK.ferryZ - FERRY_Z0,
@@ -4080,8 +4086,16 @@ export function startRelief(host: HTMLElement) {
     const k = stage >= 3 && stage <= 4 ? 0.9 : sc;
     const X = (a: number) => W / 2 + (a - cx) * (driving ? sc : k),
       Y = (b: number) => Hh / 2 + (b - cz) * (driving ? sc : k);
-    chart.fillStyle = driving ? '#ddcfaa' : '#9dbdb2';
+    chart.fillStyle = driving ? '#243e40' : '#648f90';
     chart.fillRect(0, 0, W, Hh);
+    if (driving) {
+      // World-anchored 100 m grid and floodplain shoulders keep scale legible while moving.
+      chart.strokeStyle='#456063'; chart.lineWidth=.55; chart.beginPath();
+      const grid=100*sc;
+      for(let a=X(0)%grid;a<W;a+=grid){chart.moveTo(a,0);chart.lineTo(a,Hh);}
+      for(let b=Y(0)%grid;b<Hh;b+=grid){chart.moveTo(0,b);chart.lineTo(W,b);}
+      chart.stroke();
+    }
     if(!driving){
       chart.drawImage(chartPaper(), X(atlasBounds.left), Y(atlasBounds.top), atlasBounds.width*k, atlasBounds.height*k);
       if(stage===5 && ctl==='boat' && mission===1){
@@ -4122,11 +4136,12 @@ export function startRelief(host: HTMLElement) {
         }
         chart.stroke();
       };
-      road(roadX, 7, '#6b6b58');
-      road(roadX, ROAD_HALF * 2 * sc, level.closedRoad ? '#9a4a3a' : '#d9d2bb');
+      road(roadX, 13, '#345457');
+      road(roadX, 7, '#718481');
+      road(roadX, ROAD_HALF * 2 * sc, level.closedRoad ? '#9a4a3a' : '#dddbc3');
       if (level.bypass) {
         road(bypassX, 7, '#6b6b58');
-        road(bypassX, ROAD_HALF * 2 * sc, '#d9d2bb');
+        road(bypassX, ROAD_HALF * 2 * sc, '#dddbc3');
       }
       for (const d of depotRt) {
         if (Math.abs(d.z - z) < 400) {
@@ -4208,8 +4223,9 @@ export function startRelief(host: HTMLElement) {
     chart.save();
     chart.translate(X(x), Y(z));
     chart.rotate(-heading);
-    chart.fillStyle = '#b44728';
-    chart.strokeStyle = '#fff0d3';
+    chart.fillStyle = '#5de4db';
+    chart.strokeStyle = '#10272e';
+    chart.lineWidth=1.6;
     chart.beginPath();
     chart.moveTo(0, -6);
     chart.lineTo(-4, 5);
@@ -4221,7 +4237,13 @@ export function startRelief(host: HTMLElement) {
     chart.restore();
     chart.fillStyle = '#fff';
     chart.font = 'bold 10px sans-serif';
-    chart.fillText('N', W - 14, 14);
+    chart.fillStyle='#142b31';chart.fillRect(5,Hh-19,50,15);
+    chart.fillStyle='#eaf6f5';chart.font='10px system-ui';
+    const scaleMetres=k>.5?50:100;
+    chart.fillText(scaleMetres+' m',9,Hh-9);
+    chart.fillRect(9,Hh-7,scaleMetres*k,1);
+    chart.fillStyle='#10292f';chart.fillRect(W-22,3,19,25);
+    chart.fillStyle='#fff';chart.fillText('N', W - 15, 14);
     chart.beginPath();
     chart.moveTo(W - 11, 17);
     chart.lineTo(W - 14, 25);
@@ -5514,32 +5536,56 @@ export function startRelief(host: HTMLElement) {
       if(i===2 && level.id===6)continue;
       if(!S.aboard.includes(i) && !S.sheltered.includes(i) && passengers[i].parent===scene)passengers[i].position.copy(home);
     }
-    // boarding animation: the people step towards the launch while E is held
-    if (holdObj?.people && hold > 0 && holdObj.id !== 'clinic') {
-      const u = T.MathUtils.smoothstep(hold / holdObj.hold, 0.1, 0.95),
-        bp = boat.root.position;
-      for (const i of holdObj.people) {
-        if (holdObj.id === 'patient' || holdObj.id.startsWith('fam')) {
-          const pp = passengers[i];
-          tmpV.set(bp.x, bp.y + 1, bp.z);
-          pp.position.lerpVectors(waitingPlaces.get(i)!, tmpV, u);
-          pp.position.y += Math.sin(Math.PI * u) * 0.4;
-        }
+    // Sample the launch in world space so the handline and landing follow its roll and heave.
+    for (const id of boardingActors) {
+      const person = passengers[id];
+      if (person.parent === scene) {
+        setVillagerPostureAndVest(person,false,false);
+        person.rotation.set(0,0,0);
       }
     }
-    rescueLine.visible =
-      !!holdObj &&
-      hold > 0 &&
-      holdObj.id !== 'school' &&
-      holdObj.id !== 'clinic' &&
-      holdObj.id !== 'quay' &&
-      !holdObj.id.startsWith('lj') &&
-      holdObj.id !== 'food';
-    if (rescueLine.visible) {
-      const a = rescueLine.geometry.attributes.position;
-      a.setXYZ(0, x, 0.9, z);
-      a.setXYZ(1, holdObj!.x, 1.7, holdObj!.z);
-      a.needsUpdate = true;
+    boardingActors.clear();
+    rescueLine.visible=false;
+    if (holdObj?.people && hold>0 && (holdObj.id.startsWith('fam') || holdObj.id==='patient')) {
+      const ids=holdObj.people, fraction=Math.min(1,hold/holdObj.hold);
+      shore.copy(waitingPlaces.get(ids[0])!);
+      const side=Math.sign(boat.root.worldToLocal(tmpV.copy(shore)).x)||1;
+      boat.root.localToWorld(rail.set(side*.83,.83,0));
+      const rope=rescueLine.geometry.attributes.position;
+      for(let j=0;j<=ropeSegments;j++){
+        const u=j/ropeSegments;
+        tmpV.lerpVectors(shore,rail,u);
+        rope.setXYZ(j,tmpV.x,tmpV.y+1.03-.21*Math.sin(Math.PI*u),tmpV.z);
+      }
+      rope.needsUpdate=true;rescueLine.visible=true;
+      const seats=S.seat.flatMap((value,index)=>value?[]:[index]);
+      ids.forEach((id,order)=>{
+        const person=passengers[id], home=waitingPlaces.get(id);
+        if(!home || person.parent!==scene)return;
+        const phase=T.MathUtils.clamp((fraction-order*.24)/(1-(ids.length-1)*.24),0,1);
+        if(phase<=0)return;
+        boardingActors.add(id);
+        if(holdObj!.id==='patient'){
+          stretcher.localToWorld(bench.set(0,.17,.72));
+          const u=T.MathUtils.smoothstep(phase,0,1);
+          person.position.lerpVectors(home,bench,u);person.rotation.x=-Math.PI*.5*u;
+          return;
+        }
+        if(seats[order]===undefined)return;
+        boat.root.localToWorld(bench.copy(boat.seatAnchors[seats[order]]));
+        const cross=T.MathUtils.smoothstep(phase,.09,.72), settle=T.MathUtils.smoothstep(phase,.72,1);
+        const stride=Math.sin(cross*Math.PI*6), reach=Math.sin(Math.PI*T.MathUtils.smoothstep(phase,0,.91));
+        person.position.lerpVectors(home,rail,cross).lerp(bench,settle);
+        person.position.y+=Math.abs(stride)*.065-.86*person.getObjectByName('humanRig')!.scale.y*settle;
+        const toward=Math.atan2(rail.x-home.x,rail.z-home.z), seatedYaw=boat.root.rotation.y+Math.PI;
+        person.rotation.y=toward+Math.atan2(Math.sin(seatedYaw-toward),Math.cos(seatedYaw-toward))*settle;
+        for(const [joint,suffix,sign] of [['left','L',-1],['right','R',1]] as const){
+          person.getObjectByName(joint+'ArmPivot')!.rotation.set(.12+reach*(1.04+sign*stride*.22),0,sign*.12);
+          person.getObjectByName(joint+'Elbow')!.rotation.x=.24+.76*reach;
+          person.getObjectByName('leg'+suffix)!.rotation.x=.36*stride*sign+1.4*settle;
+          person.getObjectByName('knee'+suffix)!.rotation.x=-.52*Math.max(0,stride*sign)-1.4*settle;
+        }
+      });
     }
     for(const [i,start] of arrivals){
       const u=Math.min(1,(clock-start)/2.8),slot=schoolSlots[i];
@@ -5553,7 +5599,7 @@ export function startRelief(host: HTMLElement) {
     }
     // waiting villagers signal for help
     for (const [i, pp] of passengers.entries()) {
-      if (pp.parent !== scene || !pp.visible) continue;
+      if (pp.parent !== scene || !pp.visible || boardingActors.has(i)) continue;
       const arm = pp.getObjectByName('rightArmPivot');
       if (pp.position.y > 0 && arm && !S.aboard.includes(i) && !S.sheltered.includes(i))
         arm.rotation.z = 2.25 + Math.sin(clock * 5 + i) * 0.35;

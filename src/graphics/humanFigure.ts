@@ -55,7 +55,7 @@ function clothTexture(kind: 'plain' | 'check' | 'floral' | 'stripe', base: numbe
 /** Hand with palm, thumb and four fingers (slightly curled). Origin at the wrist, fingers point along -Y. */
 function makeHand(skin: THREE.Material, s: number): THREE.Group {
   const h = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.075 * s, .09 * s, .028 * s), skin); palm.position.y = -.055 * s; h.add(palm);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin); palm.scale.set(.043*s,.056*s,.022*s); palm.position.y = -.055 * s; h.add(palm);
   const fl = [.062, .072, .068, .052];
   fl.forEach((L, i) => {
     const f = new THREE.Group(); f.position.set((-.027 + i * .018) * s, -.1 * s, 0); h.add(f);
@@ -86,9 +86,23 @@ export function createHuman(o: HumanOptions): THREE.Group {
   const topMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: clothTexture(o.outfit === 'saree' ? 'plain' : 'plain', o.orangeCap ? 0x2a3f4d : o.primary, o.secondary), roughness: .82, side: THREE.DoubleSide });
   const lowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: clothTexture(o.orangeCap || o.uniform ? 'plain' : kind, o.orangeCap || o.uniform ? 0x233844 : o.primary, o.secondary), roughness: .85, side: THREE.DoubleSide });
   const sareeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: clothTexture('floral', o.primary, o.secondary), roughness: .78, side: THREE.DoubleSide });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: .7 });
+  const boots = !!(o.uniform || o.orangeCap);
+  const sandals = !boots && (o.outfit === 'lungi_shirt' || o.outfit === 'saree');
+  const shoeMat = new THREE.MeshStandardMaterial({ color: boots ? 0x292b28 : sandals ? 0x573828 : o.secondary, roughness: .78 });
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D) => { const x = new THREE.Mesh(g, m); x.castShadow = true; p.add(x); return x; };
 
+  function footwear(parent: THREE.Group) {
+    const sole = mesh(new THREE.SphereGeometry(1, 12, 8), shoeMat, parent);
+    sole.scale.set(.05, sandals ? .012 : .023, .116);
+    sole.position.set(0, -.04, -.049);
+    const upper = mesh(new THREE.SphereGeometry(1, 12, 8), sandals ? skin : shoeMat, parent);
+    upper.scale.set(.046, boots ? .065 : .03, .093);
+    upper.position.set(0, -.015, -.045);
+    if (sandals) {
+      const strap = mesh(new THREE.SphereGeometry(1, 10, 6), shoeMat, parent);
+      strap.scale.set(.048, .032, .025); strap.position.set(0, -.014, -.068);
+    }
+  }
   const root = new THREE.Group();
   root.userData.characterConfig = { outfit: o.outfit, primaryColorHex: o.primary, secondaryColorHex: o.secondary, wearingLifeJacket: !!o.lifeJacket, isSeated: !!o.seated, hasOrangeCap: !!o.orangeCap, realistic: true };
 
@@ -108,16 +122,16 @@ export function createHuman(o: HumanOptions): THREE.Group {
     // standing leg: thigh -> knee -> shin -> foot
     const leg = new THREE.Group(); leg.name = 'leg' + (side < 0 ? 'L' : 'R'); leg.position.set(side * hipW, hipY, 0); standing.add(leg);
     mesh(limb(.075 * build, .052 * build, thigh, 14), legMat, leg);
-    const knee = new THREE.Group(); knee.position.y = -thigh; leg.add(knee);
+    const knee = new THREE.Group(); knee.name = side < 0 ? 'kneeL' : 'kneeR'; knee.position.y = -thigh; leg.add(knee);
     mesh(limb(.052 * build, .036 * build, shin, 12), legMat, knee);
     const foot = new THREE.Group(); foot.position.y = -shin - .02; knee.add(foot);
-    const shoe = mesh(new THREE.SphereGeometry(.05, 14, 10), shoeMat, foot); shoe.scale.set(.95, .55, 2.0); shoe.position.set(0, -.022, -.06);
+    footwear(foot);
     // seated leg: thigh forward, shin down
     const sl = new THREE.Group(); sl.position.set(side * hipW, hipY, 0); seatedLegs.add(sl);
     const th = new THREE.Group(); th.rotation.x = Math.PI / 2 - .12; sl.add(th); mesh(limb(.075 * build, .052 * build, thigh, 14), legMat, th);
     const kn = new THREE.Group(); kn.position.y = -thigh; kn.rotation.x = -(Math.PI / 2 - .12) - .1; th.add(kn); mesh(limb(.052 * build, .036 * build, shin, 12), legMat, kn);
     const sf = new THREE.Group(); sf.position.y = -shin - .02; kn.add(sf);
-    const ss = mesh(new THREE.SphereGeometry(.05, 14, 10), shoeMat, sf); ss.scale.set(.95, .55, 2.0); ss.position.set(0, -.022, -.06);
+    footwear(sf);
   }
   seatedLegs.visible = !!o.seated; standing.visible = !o.seated;
   // draped lower garment (lungi / saree petticoat+pleats): a smooth lathe with vertical fold ripples
@@ -239,6 +253,7 @@ export function poseHuman(root: THREE.Group, seated: boolean, vest: boolean) {
   rig.position.y = rig.scale.y * (seated ? -.79 : .07);
   rig.getObjectByName('seatedLegs')!.visible = seated;
   rig.getObjectByName('standingLegs')!.visible = !seated;
+  for (const joint of ['legL','legR','kneeL','kneeR']) rig.getObjectByName(joint)!.rotation.x=0;
   rig.getObjectByName('lifeJacket')!.visible = vest;
   for (const side of ['left', 'right']) {
     const pilot = seated && config.hasOrangeCap;

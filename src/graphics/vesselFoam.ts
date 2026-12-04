@@ -31,12 +31,13 @@ export class VesselFoam {
         float fade=1.-smoothstep(.12,1.,progress);
         // A curved cross-section rises above the ambient surface. The steeper
         // outer face and tapered ends give each diverging crest a visible silhouette.
-        float crossBand=u*sign(shape.z)-.13*cos(v*2.);
+        float arc=.38*(v*v-.35)+.06*sin(v*4.+anchor.w);
+        float crossBand=u*sign(shape.z)-arc;
         float envelope=1.-smoothstep(.43,1.,abs(v));
         float ridge=exp(-crossBand*crossBand*(crossBand>0.?7.:3.));
         crest=ridge*envelope;
         face=clamp(crossBand*2.,-1.,1.);
-        vec2 p=anchor.xy+age*motion.xy+right*u*shape.x*(1.+progress*.8)+aft*v*shape.y;
+        vec2 p=anchor.xy+age*motion.xy+right*(u+sign(shape.z)*.38*v*v)*shape.x*(1.+progress*.8)+aft*v*shape.y;
         float lift=mix(shape.w*4.*progress*(1.-progress),shape.w*crest*fade,isWave);
         gl_Position=projectionMatrix*viewMatrix*vec4(p.x,riverHeight(p,t)+.065+lift,p.y,1.);
         uvFoam=position.xy;worldXZ=p;
@@ -55,7 +56,10 @@ export class VesselFoam {
           float white=smoothstep(.74,1.,crest)*smoothstep(.42,.81,noise);
           color=mix(vec3(.17,.14,.08),vec3(.47,.40,.26),smoothstep(-.75,.65,face));
           color=mix(color,vec3(.83,.94,.88),white*(.73+.26*bubbles));
-          a=opacity*smoothstep(.035,.65,crest);
+          // Feather every boundary, including the underwater face of the crest.
+          float margin=1.-smoothstep(.50,1.,length(p*vec2(.98,1.)));
+          float narrow=exp(-pow(abs(p.x-.15*sin(p.y*3.+noise))*3.1,2.));
+          a=opacity*margin*smoothstep(.12,.84,crest)*(.18+.82*narrow)*(.38+.62*noise);
         }else{
           a=opacity*(1.-smoothstep(.12,1.,length(p)))*(.28+.59*noise+.13*bubbles);
           color=mix(vec3(.46,.39,.27),vec3(.84,.94,.88),noise);
@@ -81,7 +85,7 @@ export class VesselFoam {
     for(const side of [-1,1]){
       const lateral=side*(.5+2.5*k+beam*.22);
       this.emit(x-s*length*.66+c*side*beam,z-c*length*.66-s*side*beam,h+side*Math.atan2(Math.abs(lateral),Math.max(1,Math.abs(v))),t,
-        c*lateral+s*.4,-s*lateral+c*.4,.22+.64*k,4.6,beam*.35+.64,1.3+k*1.3,(.08+.48*k)*Math.min(1.65,.77+beam*.14),side);
+        c*lateral+s*.4,-s*lateral+c*.4,.22+.64*k,4.6,beam*.35+.64,1.65+k*1.7,(.06+.32*k)*Math.min(1.65,.77+beam*.14),side);
     }
     this.emit(x+s*length,z+c*length,h,t,s*.35,c*.35,.12+.7*k,4.5,beam*.46+.22,1.25+k);
   }

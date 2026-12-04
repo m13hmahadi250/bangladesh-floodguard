@@ -128,3 +128,34 @@ html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.men
 .fleet-display[hidden]{display:none}.fleet-display label{display:flex;align-items:center;gap:.7rem;margin:.65rem 0}.fleet-display select,.fleet-display button{background:#e7e2c9;color:#183636;padding:.3rem .7rem;border-radius:.3rem}.fleet-display input{accent-color:#dda65f}
 
 .fleet-display{max-height:calc(100dvh - 6.5rem);overflow:auto}.fleet-display input[type=range]{min-width:3rem;flex:1}
+
+/* Mission instruments use one graphite surface and amber for the active task. */
+#op{--instrument:linear-gradient(145deg,#192d32f5,#0c191deF);--rim:1px solid #9ab8bb66;--signal:#ffc575}
+#op #topbar,#op nav,#op aside,#op #speedo,#op footer#keys,#op article,#op #storyRadio{
+  background:var(--instrument);border:var(--rim);border-radius:10px;color:#f3faf9;box-shadow:0 3px 14px #03131555}
+#op #topbar{border-left:3px solid var(--signal)}
+#op #topbar .obj b{font:650 clamp(13px,1vw,17px)/1.35 system-ui;color:#f4fbfa}
+#op #topbar .pin{background:var(--signal);box-shadow:0 0 0 3px #ffc57529}
+#op #topbar .cell{border-color:#9ab8bb36}
+#op #topbar .cell b,#op #speedo b{color:#f7ffff;font:650 17px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#op #topbar .cell small,#op #speedo small{color:#abc5c7;letter-spacing:.08em}
+#op nav{padding:4px;gap:4px}
+#op nav button{border:0;border-radius:6px;background:#2d4348;color:#eff7f7;font:600 12px system-ui;padding:7px 10px}
+#op nav button:hover,#op nav button:focus-visible{background:#41616a}
+#op:not(.touch-playing) #mobileTools{display:block}
+#op:not(.touch-playing) #mobileTools::after{content:"  Options"}
+#op:not(.touch-playing) nav:not(.expanded)>button:not(#mobileTools):not(#pause){display:none}
+#op aside{overflow:hidden;padding:4px}
+#op aside canvas{border-radius:6px;display:block}
+#op aside #distance{color:#e5f9f7;font:600 12px/1.6 system-ui;text-align:left;padding:2px 6px}
+#op:not(.touch-playing) aside #legend{display:none}
+#op #panel{background:#13262be6;color:#d4e5e7;border-radius:6px;font-family:system-ui}
+#op footer#keys{border-top:2px solid #6bafb3}
+#op footer#keys kbd{background:#2c4047;color:white;border:1px solid #668187;border-bottom-width:2px}
+#op #storyRadio{border-left:3px solid var(--signal);background:#101c21ef}
+#op #storyRadio small{color:var(--signal);font-family:system-ui}
+#op #storyRadio p{color:#fff;font-family:"Noto Sans Bengali","Nirmala UI",sans-serif}
+#op:not(.touch-playing) #storyRadio{padding:9px 16px;max-width:min(48vw,640px)}
+#op article{font-family:system-ui}
+#op #speedo b{font-size:26px}
+#op.touch-playing #speedo b{font-size:15px}
