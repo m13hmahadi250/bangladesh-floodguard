@@ -184,7 +184,10 @@ export class Atmosphere {
     this.sun.intensity = L.sunIntensity;
     this.renderer.toneMappingExposure = L.exposure;
     this.scene.environmentIntensity = L.envIntensity;
-    this.scene.backgroundIntensity = 1;
+    const photographicSky=name==='day' && !!this.scene.environment;
+    this.dome.visible=!photographicSky;
+    this.scene.background=photographicSky?this.scene.environment:null;
+    this.scene.backgroundIntensity=.82;
     // glass / lamp emissives follow the look
     this.scene.traverse((n) => {
       const m = (n as THREE.Mesh).material as THREE.Material | undefined;

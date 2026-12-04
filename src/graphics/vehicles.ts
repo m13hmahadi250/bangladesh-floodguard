@@ -201,6 +201,23 @@ export function createTruck(longBed = false): TruckRig {
     0.95,
     -3.03,
   );
+  // Enamel sign and hand-lined nose panel share the bonnet rather than floating above it.
+  const board=document.createElement('canvas');board.width=768;board.height=96;
+  const brush=board.getContext('2d')!;
+  brush.fillStyle='#155456';brush.fillRect(0,0,768,96);
+  brush.strokeStyle='#e8c77c';brush.lineWidth=5;brush.strokeRect(5,5,758,86);
+  brush.fillStyle='#fff3cd';brush.textAlign='center';brush.font='bold 57px sans-serif';
+  brush.fillText('বাংলাদেশ বন্যা ত্রাণ',384,67,690);
+  const signTexture=new THREE.CanvasTexture(board);signTexture.colorSpace=THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(1.93,.24),new THREE.MeshStandardMaterial({map:signTexture,roughness:.38}),0,2.20,-2.715).rotation.y=Math.PI;
+  for(const side of [-1,1]){
+    add(rb(.55,.35,.09,.045),rubber,side*.83,1.78,-2.68);
+    for(const offset of [-.12,.12]){
+      const lamp=add(new THREE.CylinderGeometry(.104,.094,.08,18),headMat,side*.83+offset,1.78,-2.75);
+      lamp.rotation.x=Math.PI/2;
+    }
+    add(rb(.29,.06,.12,.02),chrome,side*.83,1.56,-2.70);
+  }
   // cab steps
   for (const s of [-1, 1]) add(rb(0.12, 0.05, 0.5, 0.01), chrome, s * 1.24, 0.78, -1.3);
 

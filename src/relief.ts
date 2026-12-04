@@ -422,16 +422,15 @@ export function startRelief(host: HTMLElement) {
     m.receiveShadow = true;
     scene.add(m);
   }
-  embank(2 * ROAD_HALF + 6, 1.15, 4.5, new T.MeshStandardMaterial({ color: ROAD_STYLE.shoulder, roughness: 1, side: T.DoubleSide }));
+  const bankSoil=surface('landing_mud',1.5,1.5);
+  bankSoil.color.setHex(0xb5ba8d);bankSoil.side=T.DoubleSide;
+  embank(2 * ROAD_HALF + 6, 1.15, 4.5, bankSoil);
   ribbon(2 * ROAD_HALF, 1.3, road, roadX, 126);
-  const gravel = new T.MeshStandardMaterial({color:0x987e5b, roughness:.93});
-  gravel.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec2 trackPosition;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntrackPosition=position.xz;');
-    shader.fragmentShader = 'varying vec2 trackPosition;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec2 cell=floor(trackPosition*6.);
-      float grain=fract(sin(dot(cell,vec2(17.3,41.7)))*4375.);
-      diffuseColor.rgb*=mix(mix(.82,1.14,grain),.98,smoothstep(.25,1.,length(fwidth(trackPosition*6.))));`);
-  };
+  // Ribbon UVs span ten metres across and 180 metres along the road.
+  // Keep stones the same physical size on both axes.
+  const gravel = surface('landing_mud',2.5,45);
+  gravel.normalScale.setScalar(.72);
+  gravel.roughness=.94;
   ribbon(2 * ROAD_HALF, 1.3, gravel, roadX,21,126);
   if (level.bypass) {
     embank(
@@ -833,6 +832,23 @@ export function startRelief(host: HTMLElement) {
   }
   deckFitting(-1.9,bowZ+3.05,2,2.6,'wheelhouse');
   deckFitting(4.18,-FERRY_HALF*.28+6.5,1.16,9.1,'stairs');
+  // Scanned riprap is confined to the submerged toe of the bank, outside the driving lane.
+  new GLTFLoader().load('/assets/models/bank-rocks/rocks.gltf',({scene:stones})=>{
+    const placement=new T.Object3D();
+    stones.traverse(node=>{
+      if(!(node instanceof T.Mesh))return;
+      const group=new T.InstancedMesh(node.geometry,node.material,10);
+      const variant=Number(node.name.slice(-2))||1;
+      for(let i=0;i<10;i++){
+        const z=31+i*10+variant*1.45, side=variant%2?1:-1;
+        const scale=.36+.18*Math.sin(i+variant);
+        placement.position.set(roadX(z)+side*(ROAD_HALF+6.7+.8*Math.sin(i)),.03,z);
+        placement.rotation.y=i*2.4+variant;placement.scale.setScalar(scale);placement.updateMatrix();
+        group.setMatrixAt(i,placement.matrix);
+      }
+      group.receiveShadow=true;scene.add(group);
+    });
+  });
   let traffic: ReturnType<typeof harbour> = [];
   const bowRamp = new T.Group();
   bowRamp.position.set(0, 1.16, bowZ);
@@ -862,7 +878,7 @@ export function startRelief(host: HTMLElement) {
 
   const cabDriver=createVillagerCharacterMesh('lungi_shirt',0x3e737d,0xc99844);
   setVillagerPostureAndVest(cabDriver,true,false);
-  cabDriver.scale.setScalar(.79);cabDriver.position.set(.52,1.86,-1.35);cabDriver.rotation.y=Math.PI;truck.add(cabDriver);
+  cabDriver.scale.setScalar(.79);cabDriver.position.set(.52,2.28,-1.39);cabDriver.rotation.y=Math.PI;truck.add(cabDriver);
   const player = createVillagerCharacterMesh('lungi_shirt', 0x127987, 0xf9a43d, true, false, true);
   player.visible = false;
   scene.add(player);
@@ -953,6 +969,10 @@ export function startRelief(host: HTMLElement) {
   if (!trailerRig) {
     for (const z of [1, 3.5])
       for (const side of [-1, 1]) box(truck, side * 0.57, 1.72, z, 0.32, 0.4, 0.64, wood, 0.05);
+    if(!EXT_BED)for(const side of [-1,1]){
+      for(const z of [-1.97,-1.18]) box(truck,side*.83,3.55,z,.07,.37,.09,metal);
+      box(truck,side*.83,3.75,-1.57,.09,.085,.94,metal);
+    }
     if (!EXT_BED) box(truck, 0, 3.74, -1.72, 1.72, 0.12, 1.46, metal, 0.04);
   }
   if (EXT_BED) {
@@ -4395,7 +4415,11 @@ export function startRelief(host: HTMLElement) {
     }
     const soft = land && stage <= 1 && ((vehicle.position.z>=25 && vehicle.position.z<126) || muddy(vehicle.position.x, vehicle.position.z) ||
       Math.abs(vehicle.position.x-nearestRoad(vehicle.position.x,vehicle.position.z))>ROAD_HALF);
-    const grip = (soft ? 0.64 : 1)*(1-.17*rainfall);
+    // Loose material under one wheel still leaves the opposite wheel with road grip.
+    const trackX=Math.cos(heading)*1.08,trackZ=-Math.sin(heading)*1.08;
+    const wetContact=land && stage<=1 ? (Number(muddy(vehicle.position.x-trackX,vehicle.position.z-trackZ))+
+      Number(muddy(vehicle.position.x+trackX,vehicle.position.z+trackZ)))*.5 : 0;
+    const grip = (soft ? .74-.19*wetContact : 1-.15*wetContact)*(1-.17*rainfall);
     if (soft) speed *= Math.exp(-0.19 * h);
     const mass = loadMass() + (trailerRig ? 1.2 : 0),
       accK = 1 / (1 + mass * 0.2),
