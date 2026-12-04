@@ -1,3 +1,4 @@
+import {batchHouse} from './riverArt';
 /**
  * humanFigure.ts — realistic, proportioned human characters (v13).
  *
@@ -65,6 +66,7 @@ function makeHand(skin: THREE.Material, s: number): THREE.Group {
   });
   const thumb = new THREE.Group(); thumb.position.set(.043 * s, -.05 * s, .004 * s); thumb.rotation.z = .6; thumb.rotation.x = -.2; h.add(thumb);
   thumb.add(new THREE.Mesh(limb(.0085 * s, .0065 * s, .05 * s, 6), skin));
+  batchHouse(h); // Fingers remain curled as one rigid hand under the wrist.
   return h;
 }
 
@@ -103,6 +105,8 @@ export function createHuman(o: HumanOptions): THREE.Group {
       strap.scale.set(.048, .032, .025); strap.position.set(0, -.014, -.068);
     }
   }
+  // Waterlogged hems retain a darker tone than the dry shoulder cloth.
+  if(!o.uniform && !o.orangeCap){lowMat.color.setHex(0xc6c9c5);lowMat.roughness=.69;}
   const root = new THREE.Group();
   root.userData.characterConfig = { outfit: o.outfit, primaryColorHex: o.primary, secondaryColorHex: o.secondary, wearingLifeJacket: !!o.lifeJacket, isSeated: !!o.seated, hasOrangeCap: !!o.orangeCap, realistic: true };
 
@@ -253,7 +257,7 @@ export function poseHuman(root: THREE.Group, seated: boolean, vest: boolean) {
   rig.position.y = rig.scale.y * (seated ? -.79 : .07);
   rig.getObjectByName('seatedLegs')!.visible = seated;
   rig.getObjectByName('standingLegs')!.visible = !seated;
-  for (const joint of ['legL','legR','kneeL','kneeR']) rig.getObjectByName(joint)!.rotation.x=0;
+  for (const joint of ['legL','legR','kneeL','kneeR']) rig.getObjectByName(joint)!.rotation.set(0,0,0);
   rig.getObjectByName('lifeJacket')!.visible = vest;
   for (const side of ['left', 'right']) {
     const pilot = seated && config.hasOrangeCap;

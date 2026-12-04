@@ -54,8 +54,8 @@ function createWakeFoamTexture(): THREE.CanvasTexture {
 // Amplitude, two horizontal wave numbers, angular frequency and phase.
 // Emit the same equation for both materials and use the coefficients on the CPU for hull motion.
 const riverWaves = [
-  [.28,.108,.078,1.08,.4], [.14,-.125,.153,1.42,1.1],
-  [.072,.29,-.18,1.86,2.7], [.035,.47,.37,2.3,.2],
+  [.19,.108,.078,1.08,.4], [.095,-.125,.153,1.42,1.1],
+  [.052,.29,-.18,1.86,2.7], [.026,.47,.37,2.3,.2],
 ] as const;
 export function sampleWaterHeight(x: number,z: number,time: number) {
   let y=0;

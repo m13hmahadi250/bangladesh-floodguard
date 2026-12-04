@@ -1212,7 +1212,15 @@ export function createTinHouseMesh(
   });
 
   // 1. Square Concrete Pillars & Wider Footing Blocks in the Water (matches reference!)
-  const pierGeo = new THREE.BoxGeometry(0.36, 1.6, 0.36);
+  const pierGeo = new THREE.BoxGeometry(.36,1.6,.36,1,10,1);
+  const pos=pierGeo.getAttribute('position'),stain=[];
+  for(let i=0;i<pos.count;i++){
+    const line=.06*Math.sin(pos.getX(i)*7+pos.getZ(i)*5);
+    const dry=THREE.MathUtils.smoothstep(pos.getY(i),line-.3,line-.15);
+    stain.push(.32+.68*dry,.33+.67*dry,.24+.76*dry);
+  }
+  pierGeo.setAttribute('color',new THREE.Float32BufferAttribute(stain,3));
+  concretePierMat.vertexColors=true;
   const footGeo = new THREE.BoxGeometry(0.56, 0.55, 0.56);
   const xCoords = [-w * 0.45, -w * 0.15, w * 0.15, w * 0.45];
   const zCoords = [-d * 0.44, d * 0.14, d * 0.45];
@@ -1341,7 +1349,7 @@ export function createTinHouseMesh(
   const roofY = 1.4 + cabinHeight;
   const roofW = w * 1.12;
   const roofD = d * 1.12;
-  const roofPeakH = 1.65;
+  const roofPeakH = 1.20 + .08 * (d - 6) + .17 * (Math.abs(Math.round(def.x)) % 3);
 
   const buildHippedRoof = (rw: number, rd: number, rh: number, mat: THREE.Material) => {
     const rg = new THREE.Group();
@@ -1435,6 +1443,7 @@ export function createTinHouseMesh(
   };
 
   const hippedRoof = buildHippedRoof(roofW, roofD, roofPeakH, roofMat);
+  hippedRoof.name = "Homestead hipped roof";
   hippedRoof.position.set(0, roofY, 0);
   group.add(hippedRoof);
 

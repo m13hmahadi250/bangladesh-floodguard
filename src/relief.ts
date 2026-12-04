@@ -1,3 +1,5 @@
+import {reachContact} from './graphics/boardingPose';
+import { plantLandingBank,marketSkiff } from './graphics/landingBank';
 import { RadioVoice } from './audio/radioVoice';
 import { RainFront } from './graphics/rainFront';
 import { VesselFoam } from './graphics/vesselFoam';
@@ -275,7 +277,7 @@ export function startRelief(host: HTMLElement) {
   road.color.setHex(ROAD_STYLE.tint);
   road.roughness = ROAD_STYLE.rough;
   const normal = loader.load('/assets/textures/waternormals.jpg');
-  const water = new FloodWaterSurface('High', normal);
+  const water = new FloodWaterSurface(startLow?'Low':'High', normal);
   scene.add(water.mesh, water.reflection);
   const cladding = surface('corrugated_iron_02', 2, 2),
     grain = surface('wood_planks', 1, 1);
@@ -602,7 +604,7 @@ export function startRelief(host: HTMLElement) {
       scene.add(m);
     }
   }
-  const landscape=addAtlasLandscape(scene, surface('bark_brown_02', 1, 3));
+  const landscape=addAtlasLandscape(scene, surface('bark_brown_02', 1, 3),bankSoil);
   water.setDepthChart(landscape.chart);
   const houseArt = [
     createCorrugatedTinTexture(),
@@ -611,15 +613,19 @@ export function startRelief(host: HTMLElement) {
     createContactShadowTexture(),
   ] as const;
   const obstacles: { x: number; z: number; r: number }[] = [];
+  const houseDetails:{x:number;z:number;layers:T.LOD}[]=[];
+  const houseWalls: {name:string;minx:number;maxx:number;minz:number;maxz:number}[]=[];
   function house(x: number, z: number, size = 1, floodDepth = 0) {
+    const variant=Math.abs(Math.round(13*x+7*z))%5;
+    const width=7.7+.43*variant,depth=6.2+.29*((variant+2)%5);
     const h = createTinHouseMesh(
       {
-        ...VILLAGE_HOUSES[0],
+        ...VILLAGE_HOUSES[0], width, depth,
         x,
         z,
         rotationY: z > 0 ? ((x < roadX(z) ? 1 : -1) * Math.PI) / 2 : 0,
-        wallStyle: z > 0 ? 'tin' : 'bamboo',
-        roofColor: [0xa4afa9, 0xa85d46, 0x337e78][Math.abs(Math.round(z)) % 3],
+        wallStyle: (['tin','bamboo','mud_tin','tin','bamboo'] as const)[variant],
+        roofColor: [0x999d91,0x916047,0x777e78,0x788d89,0x80796a][variant],
       },
       ...houseArt,
     );
@@ -641,8 +647,26 @@ export function startRelief(host: HTMLElement) {
     });
     h.scale.setScalar(size);
     h.position.y = z > 0 ? 1.45 : Math.max(0,bankHeight(x,z)-.9) - floodDepth;
-    scene.add(h);
-    obstacles.push({ x, z, r: 4.8 * size });
+    // A distant homestead keeps the roof silhouette while omitting windows,
+    // porch balusters and individual footing meshes from both lighting passes.
+    const layers=new T.LOD();layers.position.copy(h.position);layers.rotation.y=h.rotation.y;
+    layers.scale.copy(h.scale);h.position.set(0,0,0);h.rotation.y=0;h.scale.setScalar(1);
+    const distant=new T.Group();
+    const shell=new T.Mesh(new T.BoxGeometry(width*.92,2.85,depth*.64),new T.MeshLambertMaterial({color:0xaba086}));
+    shell.position.set(0,2.82,-depth*.16);distant.add(shell);
+    // Reuse the actual hipped roof including its offset; its shape varies per house.
+    const roof=h.getObjectByName('Homestead hipped roof');
+    if(roof)distant.add(roof.clone());
+    // Explicit survey uses the gameplay camera; the reflection camera may be elsewhere.
+    layers.addLevel(h,0);layers.addLevel(distant,100,.1);layers.autoUpdate=false;
+    scene.add(layers);houseDetails.push({x,z,layers});
+    if(z>0){
+      // The long side of a roadside house faces the road after its quarter turn.
+      const cx=x-Math.sin(layers.rotation.y)*depth*.16*size;
+      houseWalls.push({name:'house wall',minx:cx-depth*.32*size,maxx:cx+depth*.32*size,
+        minz:z-width*.46*size,maxz:z+width*.46*size});
+    }
+    obstacles.push({ x, z, r: Math.min(width,depth)*.53*size });
   }
   for (const [n, z] of [startZ-30, depotZ, 705, 255, 100].entries()) {
     if (level.bypass && z >= BYP.z0 - 60 && z <= BYP.z1 + 60 && z !== depotZ) continue;
@@ -667,8 +691,8 @@ export function startRelief(host: HTMLElement) {
   // Houses below the old lane sit deeper than the inhabited porches at the rescue stops.
   house(-118, -310, .95, 1.65);
   house(348, -523, 1.05, 1.4);
-  house(-153, -353);
-  house(255, -663);
+  house(-153, -358.2);
+  house(255, -668.2);
   // The boat approaches from +Z. The jetty meets the last stair, while the
   // veranda stays above flood stage. Reuse those same coordinates for saved NPCs.
   const school = createSchoolShelterMesh(renderer.capabilities.getMaxAnisotropy(), houseArt[0], houseArt[3]);
@@ -1174,10 +1198,25 @@ export function startRelief(host: HTMLElement) {
   // Landing faces sit three metres behind the objective. A boat can rest
   // against a tyre and collect passengers without crossing the deck collider.
   const jettys=[[-153,-349],[255,-659],[319,-505],[405,-285]];
+  const hullStations=[-2.15*level.boatScale,0,1.72*level.boatScale], ferryStation=[0];
   const wetObstacles:number[][]=[[510,-217.6,3.8,9.8],[GHAT_X-32,9,8.2,35],[GHAT_X-50,13,8.2,35]];
+  for(const side of [-1,1]) wetObstacles.push([CR.x+side*CR.legDX,CR.legZ,2.4,2.4]);
+  const marketBoat=marketSkiff(-160,-350);
+  scene.add(marketBoat);wetObstacles.push([-160,-350,5.7,1.1]);
   for(const [x,goalZ] of jettys){
     const z=goalZ-3.7;
-    box(scene,x,1.29,z,5,.24,3.2,wood);
+    plantLandingBank(scene,x,goalZ);
+    // The landward gangway meets the porch behind the waiting passengers.
+    box(scene,x,1.30,z-2.8,1.7,.18,2.5,wood);
+    // Narrow spaced boards follow the same outer footprint as the collision surface.
+    const boards=new T.InstancedMesh(new T.BoxGeometry(5,.19,.245),wood,12);
+    const plankPose=new T.Object3D();
+    for(let row=0;row<12;row++){
+      plankPose.position.set(x,1.32,z-1.47+row*.266);
+      plankPose.updateMatrix();boards.setMatrixAt(row,plankPose.matrix);
+      boards.setColorAt(row,new T.Color().setScalar(.75+.16*Math.sin(row*2.2)));
+    }
+    boards.receiveShadow=true;scene.add(boards);
     wetObstacles.push([x,z,5,3.2]);
     for(const side of [-1,1]){
       box(scene,x+side*2.1,.5,z,.23,1.65,.23,wood);
@@ -1186,6 +1225,10 @@ export function startRelief(host: HTMLElement) {
     }
     if(x===405)box(scene,x,1.29,z-3.8,1.65,.22,5,wood);
   }
+  // Use the hull silhouette at the transfer apron as well as the family jetty.
+  const apron=DOCK.apron;
+  const launchObstacles=[...wetObstacles,[(apron.minx+apron.maxx)/2,(apron.minz+apron.maxz)/2,
+    apron.maxx-apron.minx,apron.maxz-apron.minz]];
   const stretcher = new T.Group();
   boat.root.add(stretcher);
   stretcher.visible = false;
@@ -1200,7 +1243,21 @@ export function startRelief(host: HTMLElement) {
   );
   rescueLine.frustumCulled=false; rescueLine.visible=false; scene.add(rescueLine);
   const rail = new T.Vector3(), shore = new T.Vector3(), bench = new T.Vector3();
+  // Portable boarding gangway. Its centreline and the boot targets share
+  // the same shore and deck endpoints; its handline is offset to one side.
+  const gangway=new T.Group();
+  const treadCount=12,treadPose=new T.Object3D();
+  const treads=new T.InstancedMesh(new T.BoxGeometry(.68,.055,1),wood,treadCount+1);
+  treads.frustumCulled=false;gangway.add(treads);gangway.visible=false;scene.add(gangway);
+  const across=new T.Vector3();
   const boardingActors = new Set<number>();
+  const gripPoint=new T.Vector3(), ankle=new T.Vector3();
+  const boardingJoints=passengers.map(person=>[-1,1].map(sign=>{
+    const side=sign<0?'left':'right',suffix=sign<0?'L':'R';
+    return {sign,arm:person.getObjectByName(side+'ArmPivot')!, elbow:person.getObjectByName(side+'Elbow')!,
+      hip:person.getObjectByName('leg'+suffix)!, knee:person.getObjectByName('knee'+suffix)!};
+  }));
+  let visualHold=0, lastPickup='';
   const buoys = [] as T.Mesh[];
   const dx = DOCK.ferryX - GHAT_X,
     dz = DOCK.ferryZ - FERRY_Z0,
@@ -2729,7 +2786,7 @@ export function startRelief(host: HTMLElement) {
   }
   const life=addCharLife(scene);
   const areaLabels:[number,number,string][]=[[-153,-353,'ভোলার চর'],[87,-101,'বরিশালের নদীঘাট'],[510,-217,'শাপলা আশ্রয়ঘাট'],[319,-511,'সাঁকোপাড়া'],[255,-665,'বাজার চিকিৎসাকেন্দ্র'],[405,-293,'চরবাড়ি']];
-  for(const [x,z,label] of areaLabels)landingSign(scene,x,z,label);
+  for(const [x,z,label] of areaLabels)landingSign(scene,x+(x===-153?5:0),z,label);
   // ---- v13: chars (sandbars) beside the village houses and islands in the river — visual AND a navigation decision ------------------
   const shoalAvoid: { x: number; z: number; r: number }[] = [
     ...Object.values(PLACES).map((p) => ({ x: p.x, z: p.z, r: 34 })),
@@ -2801,7 +2858,7 @@ export function startRelief(host: HTMLElement) {
     act: () => void;
     done: () => boolean;
   }
-  const arrivals=new Map<number,number>();
+  const arrivals=new Map<number,{start:number;from:T.Vector3}>();
   let duskStarted=-1;
   const sheltered = (ids: number[]) => ids.every((i) => S.sheltered.includes(i));
   const pickup = (
@@ -2849,9 +2906,8 @@ export function startRelief(host: HTMLElement) {
       for (const i of ids) {
         if (!S.aboard.includes(i)) continue;
         const pp = passengers[i];
-        scene.add(pp);
-        pp.position.copy(schoolSlots[i]);
-        arrivals.set(i,clock);
+        scene.attach(pp);
+        arrivals.set(i,{start:clock,from:pp.position.clone()});
         pp.rotation.set(0, 0, 0);
         setVillagerPostureAndVest(pp, false, false);
         S.aboard = S.aboard.filter((q) => q !== i);
@@ -3983,7 +4039,7 @@ export function startRelief(host: HTMLElement) {
   };
   function readDisplay(k:string){try{return localStorage.getItem('floodguard.display.'+k);}catch{return null;}}
   function writeDisplay(k:string,v:string){try{localStorage.setItem('floodguard.display.'+k,v);}catch{}}
-  const presets={Low:[1,0,0],Medium:[1.15,1,0],High:[1.65,1,1],Ultra:[2,1,1]} as const;
+  const presets={Low:[.85,0,0],Medium:[1.15,1,0],High:[1.65,1,1],Ultra:[2,1,1]} as const;
   type Preset=keyof typeof presets|'Custom';
   const stored=readDisplay('preset');
   let preset:Preset=stored==='Custom'||stored&&Object.hasOwn(presets,stored)?stored as Preset:
@@ -4004,6 +4060,7 @@ export function startRelief(host: HTMLElement) {
     pick.value=preset;auto.checked=adaptive;
     if(preset!=='Custom'){const [ratio,shadow,reflection]=presets[preset];pixels.value=String(ratio);shadows.checked=!!shadow;reflections.checked=!!reflection;}
     low=preset==='Low'||preset==='Custom'&&!reflections.checked&&!shadows.checked;
+    landscape.setDetail(low);
     renderer.shadowMap.enabled=shadows.checked;
     sun.shadow.mapSize.setScalar(preset==='Ultra'?2048:preset==='Medium'?512:1024);
     sun.shadow.map?.dispose();sun.shadow.map=null;
@@ -4634,21 +4691,6 @@ export function startRelief(host: HTMLElement) {
           z = p.z;
           impact(-1, 0, true);
         }
-      } else if (x > A.minx - r && x < A.maxx + r && z > A.minz - r && z < A.maxz + r) {
-        const d = Math.min(x - (A.minx - r), A.maxx + r - x, z - (A.minz - r), A.maxz + r - z);
-        if (d === x - (A.minx - r)) {
-          x = A.minx - r - 0.02;
-          impact(-1, 0, true);
-        } else if (d === A.maxx + r - x) {
-          x = A.maxx + r + 0.02;
-          impact(1, 0, true);
-        } else if (d === z - (A.minz - r)) {
-          z = A.minz - r - 0.02;
-          impact(0, -1, true);
-        } else {
-          z = A.maxz + r + 0.02;
-          impact(0, 1, true);
-        }
       }
       for (const o of obstacles) {
         const dx = x - o.x,
@@ -4665,11 +4707,15 @@ export function startRelief(host: HTMLElement) {
       // Resolve the bow against the same shoal drawn above water. Remove inward velocity
       // and retain tangential motion so a glancing hit slides along the mud bank.
       if(boatMode || ctl==='ferry'){
-        for(const [cx,cz,w,d] of wetObstacles){
-          const hit=pierContact(x,z,boatMode ? 1.15*level.boatScale : 6.95,cx,cz,w,d);
+        for(const [cx,cz,w,d] of (boatMode?launchObstacles:wetObstacles)){
+          // A single centre circle allowed the bow to enter a pier before impact.
+          for(const along of boatMode ? hullStations : ferryStation){
+          const hit=pierContact(x+along*Math.sin(heading),z+along*Math.cos(heading),
+            boatMode ? (along===0?1.2:.61)*level.boatScale : 6.95,cx,cz,w,d);
           if(!hit)continue;
           x+=hit.nx*hit.depth;z+=hit.nz*hit.depth;
           impact(hit.nx,hit.nz,true);
+          }
         }
       }
       const bedHeight = boatMode?sandHeight(x,z):bankHeight(x,z);
@@ -4744,10 +4790,12 @@ export function startRelief(host: HTMLElement) {
         failMsg = 'Jack-knifed: pull forward to straighten the rig';
       }
     }
-    if(land && stage<=1 && p.z<143){
+    if(land && stage<=1){
       const cab=truckCorners(p.x,p.z,heading,EXT_BED?8.7:RIG.truckBack);
       const trailer=tr?trailerCorners(tr):null;
-      const obstacle=boardingObstacles.find(o=>obbOverlapsRect(cab,o)||(trailer && obbOverlapsRect(trailer,o)));
+      const nearbyWalls=houseWalls.filter(o=>Math.abs(p.z-o.minz)<26 && Math.abs(p.x-o.minx)<24);
+      const candidates=p.z<143 ? nearbyWalls.concat(boardingObstacles) : nearbyWalls;
+      const obstacle=candidates.find(o=>obbOverlapsRect(cab,o)||(trailer && obbOverlapsRect(trailer,o)));
       if(obstacle){
         p.x=prev.x;p.z=prev.z;heading=prev.h;
         if(tr && prev.tr)Object.assign(tr,prev.tr);
@@ -4862,6 +4910,11 @@ export function startRelief(host: HTMLElement) {
   function frame(now: number) {
     if(now>nextFoliageSurvey){
       nextFoliageSurvey=now+450;
+      for(const house of houseDetails){
+        const distance=Math.hypot(camera.position.x-house.x,camera.position.z-house.z);
+        const near=distance<(low?68:112);
+        house.layers.levels[0].object.visible=near;house.layers.levels[1].object.visible=!near;
+      }
       for(const select of foliageGroups)select(camera.position.x,camera.position.z,low);
     }
     requestAnimationFrame(frame);
@@ -4913,6 +4966,8 @@ export function startRelief(host: HTMLElement) {
       ring.visible = hitAge < 1.18;
     }
     water.update(dt, false);
+    marketBoat.position.y=sampleWaterHeight(-160,-350,water.time)-.14;
+    marketBoat.rotation.z=.04*Math.sin(water.time*.91);
     chevTex.offset.x -= dt * 0.35;
     const walk = ctl === 'foot',
       land = ctl === 'truck',
@@ -5020,6 +5075,11 @@ export function startRelief(host: HTMLElement) {
     if (land) {
       const spinStep = (speed * dt) / 0.56;
       rig.spinners.forEach((w) => {
+        const hub=w.parent!;
+        const wx=x+hub.position.x*Math.cos(heading)+hub.position.z*Math.sin(heading);
+        const wz=z-hub.position.x*Math.sin(heading)+hub.position.z*Math.cos(heading);
+        const travel=stage<=1 && muddy(wx,wz) ? .056*Math.sin(wz*1.8)+.03*Math.sin(wx*2.4+wz*.83) : 0;
+        hub.position.y=T.MathUtils.damp(hub.position.y,.57+travel,15,dt);
         w.rotation.x -= spinStep;
       });
       rig.frontPivots.forEach((g) => {
@@ -5545,16 +5605,30 @@ export function startRelief(host: HTMLElement) {
       }
     }
     boardingActors.clear();
-    rescueLine.visible=false;
-    if (holdObj?.people && hold>0 && (holdObj.id.startsWith('fam') || holdObj.id==='patient')) {
-      const ids=holdObj.people, fraction=Math.min(1,hold/holdObj.hold);
+    rescueLine.visible=gangway.visible=false;
+    // Ease a cancelled transfer back along the handline while the launch stays alongside.
+    if (holdObj?.id!==lastPickup) visualHold=0;
+    lastPickup=holdObj?.id??'';
+    visualHold=hold>0 ? Math.max(hold,visualHold-dt) : Math.max(0,visualHold-dt*1.6);
+    if (holdObj?.people && visualHold>0 && (holdObj.id.startsWith('fam') || holdObj.id==='patient')) {
+      const ids=holdObj.people, fraction=Math.min(1,visualHold/holdObj.hold);
       shore.copy(waitingPlaces.get(ids[0])!);
       const side=Math.sign(boat.root.worldToLocal(tmpV.copy(shore)).x)||1;
-      boat.root.localToWorld(rail.set(side*.83,.83,0));
+      boat.root.localToWorld(rail.set(side*.66,.43,0));
+      across.set(rail.z-shore.z,0,shore.x-rail.x).normalize();
+      const span=rail.distanceTo(shore);
+      for(let j=0;j<=treadCount;j++){
+        treadPose.position.lerpVectors(shore,rail,j/treadCount);
+        treadPose.rotation.y=Math.atan2(rail.x-shore.x,rail.z-shore.z);
+        treadPose.scale.z=Math.max(.035,span/treadCount*.94);
+        treadPose.updateMatrix();treads.setMatrixAt(j,treadPose.matrix);
+      }
+      treads.instanceMatrix.needsUpdate=true;
+      gangway.visible=holdObj.id!=='patient';
       const rope=rescueLine.geometry.attributes.position;
       for(let j=0;j<=ropeSegments;j++){
         const u=j/ropeSegments;
-        tmpV.lerpVectors(shore,rail,u);
+        tmpV.lerpVectors(shore,rail,u).addScaledVector(across,.18);
         rope.setXYZ(j,tmpV.x,tmpV.y+1.03-.21*Math.sin(Math.PI*u),tmpV.z);
       }
       rope.needsUpdate=true;rescueLine.visible=true;
@@ -5573,23 +5647,45 @@ export function startRelief(host: HTMLElement) {
         }
         if(seats[order]===undefined)return;
         boat.root.localToWorld(bench.copy(boat.seatAnchors[seats[order]]));
-        const cross=T.MathUtils.smoothstep(phase,.09,.72), settle=T.MathUtils.smoothstep(phase,.72,1);
+        const cross=T.MathUtils.smoothstep(phase,.09,.65), settle=T.MathUtils.smoothstep(phase,.79,1);
         const stride=Math.sin(cross*Math.PI*6), reach=Math.sin(Math.PI*T.MathUtils.smoothstep(phase,0,.91));
-        person.position.lerpVectors(home,rail,cross).lerp(bench,settle);
+        person.position.lerpVectors(home,shore,T.MathUtils.smoothstep(phase,0,.12))
+          .lerp(rail,cross).lerp(bench,settle);
         person.position.y+=Math.abs(stride)*.065-.86*person.getObjectByName('humanRig')!.scale.y*settle;
         const toward=Math.atan2(rail.x-home.x,rail.z-home.z), seatedYaw=boat.root.rotation.y+Math.PI;
         person.rotation.y=toward+Math.atan2(Math.sin(seatedYaw-toward),Math.cos(seatedYaw-toward))*settle;
-        for(const [joint,suffix,sign] of [['left','L',-1],['right','R',1]] as const){
-          person.getObjectByName(joint+'ArmPivot')!.rotation.set(.12+reach*(1.04+sign*stride*.22),0,sign*.12);
-          person.getObjectByName(joint+'Elbow')!.rotation.x=.24+.76*reach;
-          person.getObjectByName('leg'+suffix)!.rotation.x=.36*stride*sign+1.4*settle;
-          person.getObjectByName('knee'+suffix)!.rotation.x=-.52*Math.max(0,stride*sign)-1.4*settle;
+        // Lower the centre of mass before releasing the rail. Both feet plant
+        // on the moving launch during the brief double-support phase.
+        const plant=T.MathUtils.smoothstep(phase,.57,.68)*(1-settle);
+        person.position.y-=.11*plant;
+        const faceX=Math.sin(toward),faceZ=Math.cos(toward);
+        for(const {sign,arm,elbow,hip,knee} of boardingJoints[id]){
+          arm.rotation.set(.12+reach*.8,0,sign*.10);
+          elbow.rotation.set(.24+.76*reach,0,0);
+          hip.rotation.set(.36*stride*sign+1.4*settle,0,0);
+          knee.rotation.set(-.52*Math.max(0,stride*sign)-1.4*settle,0,0);
+          // Alternate fixed grips along the curved line; the unloaded hand advances.
+          const gripU=T.MathUtils.clamp((Math.floor((cross*8+sign*.25))+ .48)/8,0,1);
+          gripPoint.lerpVectors(shore,rail,gripU).addScaledVector(across,.18);
+          gripPoint.y+=1.03-.21*Math.sin(Math.PI*gripU);
+          reachContact(arm,elbow,gripPoint,.30,.32,sign*.7,1,reach);
+          // Each sole rests on a tread for half a stride and then clears the next one.
+          const cycle=cross*treadCount, offset=sign<0?0:1;
+          const index=Math.floor((cycle+offset)*.5)*2-offset;
+          const swing=T.MathUtils.smoothstep(cycle-index,.85,1.9);
+          const footU=T.MathUtils.clamp((index+2*swing)/treadCount,0,1);
+          ankle.lerpVectors(shore,rail,footU);
+          ankle.y+=.095*Math.sin(Math.PI*swing);
+          ankle.x+=sign*.12*faceZ;ankle.z-=sign*.12*faceX;ankle.y+=.055;
+          reachContact(hip,knee,ankle,.45,.44,sign*.1,-1,Math.max(plant,reach)*(1-settle));
         }
       });
     }
-    for(const [i,start] of arrivals){
-      const u=Math.min(1,(clock-start)/2.8),slot=schoolSlots[i];
-      passengers[i].position.set(slot.x,slot.y+.035*Math.abs(Math.sin(u*Math.PI*6)),slot.z+2*(1-u));
+    for(const [i,arrival] of arrivals){
+      const u=T.MathUtils.smoothstep((clock-arrival.start)/2.8,0,1),slot=schoolSlots[i];
+      const pp=passengers[i];pp.position.lerpVectors(arrival.from,slot,u);
+      pp.position.y+=.08*Math.abs(Math.sin(u*Math.PI*6));
+      pp.rotation.y=Math.atan2(slot.x-arrival.from.x,slot.z-arrival.from.z);
       if(u===1)arrivals.delete(i);
     }
     if(duskStarted>=0){
@@ -5630,7 +5726,7 @@ export function startRelief(host: HTMLElement) {
     if(stage===3 || stage===4 || (stage===0 && transfers.length)) marker.visible=false;
     beam.visible = stage === 2 || stage === 5;
     aimBeacon(t);
-    beamMat.opacity = 0.22 + 0.08 * Math.sin(clock * 3);
+    beamMat.opacity = (.22+.08*Math.sin(clock*3))*T.MathUtils.smoothstep(d2(t.x,t.z),7,30);
     {
       const dd = Math.hypot(camera.position.x - t.x, camera.position.z - t.z);
       icon.visible = stage === 5 && t.label.toLowerCase().includes('school');

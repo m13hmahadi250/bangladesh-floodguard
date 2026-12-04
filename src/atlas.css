@@ -159,3 +159,7 @@ html:not(.menu-touch):not(.menu-pad) .atlas-input-hints [data-for=keys],html.men
 #op article{font-family:system-ui}
 #op #speedo b{font-size:26px}
 #op.touch-playing #speedo b{font-size:15px}
+/* Reserve a clear centre column for radio while the chart and objective are visible. */
+@media(min-width:721px) and (max-width:1020px){
+  #op:not(.touch-playing) #storyRadio{max-width:calc(100vw - min(20vw,208px) - min(28vw,295px) - 64px);left:calc(50% - 3.5vw)}
+}
